@@ -1,7 +1,7 @@
-from api.user.models import SignUp, Login, Token
-from api.db.config import db 
-from api.user.services import hash_password, verify_password
-from api.user.services import create_access_token
+from app.modules.users.models import SignUp, Login, Token
+from app.db.config import db 
+from app.modules.users.services import hash_password, verify_password
+from app.modules.users.services import create_access_token
 from fastapi import HTTPException
 
 async def create_user(user: SignUp):
