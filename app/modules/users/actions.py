@@ -1,5 +1,5 @@
 from app.modules.users.models import SignUp, Login, Token
-from app.db.config import db 
+from app.core.database import db
 from app.modules.users.services import hash_password, verify_password
 from app.modules.users.services import create_access_token
 from fastapi import HTTPException

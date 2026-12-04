@@ -1,4 +1,4 @@
-from app.db.config import db
+from app.core.database import db
 from .models import Task, CriarTarefa
 from fastapi import HTTPException
 from typing import Literal
