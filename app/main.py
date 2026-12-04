@@ -1,14 +1,14 @@
 from fastapi import FastAPI, status, Depends
-from app.modules.task.actions import create_task
-from app.modules.task.actions import get_tasks
-from app.modules.task.actions import get_task
-from app.modules.task.actions import task_edit
-from app.modules.task.actions import task_delete
-from app.modules.user.actions import create_user
-from app.modules.user.actions import login
+from app.modules.tasks.actions import create_task
+from app.modules.tasks.actions import get_tasks
+from app.modules.tasks.actions import get_task
+from app.modules.tasks.actions import task_edit
+from app.modules.tasks.actions import task_delete
+from app.modules.users.actions import create_user
+from app.modules.users.actions import login
 from typing import Literal
-from app.modules.task.models import CriarTarefa
-from app.modules.user.models import SignUp, Login
+from app.modules.tasks.models import CriarTarefa
+from app.modules.users.models import SignUp, Login
 from app.middleware.access_token import verify_access_token
 
 app = FastAPI() #criando objeto da classe fastAPI, podendo ser qualquer variável.
