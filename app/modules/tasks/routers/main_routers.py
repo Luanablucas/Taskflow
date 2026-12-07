@@ -1,11 +1,10 @@
-from fastapi import APIRouter, status, Depends
+from fastapi import APIRouter, status
 from app.modules.tasks.actions.create_task import create_task
 from app.modules.tasks.actions.get_tasks import get_tasks
 from app.modules.tasks.actions.get_task import get_task
 from app.modules.tasks.actions.task_edit import task_edit
 from app.modules.tasks.actions.task_delete import task_delete
-from typing import Literal
-from app.modules.tasks.models.task import CriarTarefa
+from app.modules.tasks.models.task import TaskStatus, CriarTarefa
 from pyodmongo import Id
 
 router = APIRouter()
@@ -23,7 +22,7 @@ async def show_one_task_router(id: Id):
     return await get_task(id = id)
 
 @router.put("/{id}", name="Editar Tarefa", status_code=status.HTTP_200_OK)
-async def edit_task_router(id: Id, status: Literal["nao   iniciado", "em andamento", "finalizado"]):
+async def edit_task_router(id: Id, status: TaskStatus):
     return await task_edit(id=id, status=status)
 
 @router.delete("/{id}", name="Excluir Tarefa", status_code=status.HTTP_204_NO_CONTENT)
