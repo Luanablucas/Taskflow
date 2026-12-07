@@ -2,16 +2,14 @@ FROM python:3.13-slim
 
 WORKDIR /crud
 
-# instala as dependências dentro da imagem
-RUN pip install --no-cache-dir fastapi uvicorn pyodmongo python-dotenv
-RUN groupadd dev && useradd --gid dev luana
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app ./app
 
-COPY main.py . 
-COPY api/ ./api/ 
-# copia a pasta api que já está ao lado do main.py para dentro do container
+RUN groupadd dev && useradd --gid dev luana
 
 USER luana
 
 EXPOSE 8000
 # inicia o Uvicorn quando o container roda
-CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
