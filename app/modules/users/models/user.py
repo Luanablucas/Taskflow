@@ -1,15 +1,13 @@
-from pyodmongo import DbModel, MainBaseModel, Field
-from typing import ClassVar
+from pyodmongo import MainBaseModel, Field
 from pydantic import EmailStr, field_validator
 from app.utils.string import to_lower_case
 from app.modules.users.services.passwords import validate_password
 
-class SignUp(DbModel):
+class SignUp(MainBaseModel):
     name: str
     phone: str = Field(max_length=11, min_length=11)
-    email: EmailStr = Field(index=True, unique=True)
+    email: EmailStr 
     password: str
-    _collection: ClassVar = "users"
 
     @field_validator("email", mode="after")
     @classmethod
