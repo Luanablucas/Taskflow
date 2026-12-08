@@ -19,6 +19,10 @@ class SignUp(MainBaseModel):
     def validate_password_register(cls, value):
         return validate_password(value)
 
+class RegisterMessage(MainBaseModel):
+    message: str
+    email: EmailStr
+
 class Login(MainBaseModel):
     email: EmailStr
     password: str

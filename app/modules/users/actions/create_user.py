@@ -1,5 +1,5 @@
 from app.modules.users.models.user_db import User
-from app.modules.users.models.user import SignUp
+from app.modules.users.models.user import SignUp, RegisterMessage
 from app.core.database import db
 from app.modules.users.services.passwords import hash_password
 from fastapi import HTTPException 
@@ -15,3 +15,7 @@ async def create_user(signup_user: SignUp):
     )
     await db.save(user)
 
+    return RegisterMessage(
+        message="Usuário criado com sucesso",
+        email=user.email
+    )
