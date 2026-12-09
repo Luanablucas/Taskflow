@@ -14,5 +14,5 @@ async def login(form: OAuth2PasswordRequestForm):
     is_valid = verify_password(password=form.password, hash=user_db.password)
     if is_valid is False:
         raise HTTPException(status_code=401, detail="Email ou senha inválido")
-    token_data = Token(id=user_db.id, email=user_db.email, name=user_db.name)
+    token_data = Token(sub=str(user_db.id))
     return AuthMessage(access_token=create_access_token(token_data=token_data.model_dump()))

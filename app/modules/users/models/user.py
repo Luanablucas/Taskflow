@@ -33,9 +33,7 @@ class Login(MainBaseModel):
         return to_lower_case(value)
 
 class Token(MainBaseModel):
-    id: str
-    name: str
-    email: str
+    sub: str
 
 class AuthMessage(MainBaseModel):
     access_token: str
