@@ -55,10 +55,10 @@ async def test_login_valido_retorna_200(client, drop_users):
 
     # Tenta fazer login com as credenciais válidas
     login_body = {
-        "email": "teste@email.com",
+        "username": "teste@email.com",
         "password": "SenhaForte1",
     }
-    response = await client.post("/users/login", json=login_body)
+    response = await client.post("/users/login", data=login_body)
     assert response.status_code == 200
 
 @pytest.mark.asyncio
@@ -75,10 +75,10 @@ async def test_login_invalido_retorna_401(client, drop_users):
 
     # Tenta fazer login com credenciais inválidas
     login_body = {
-        "email": "teste@email.com",
+        "username": "teste@email.com",
         "password": "Senha",
     }
-    response = await client.post("/users/login", json=login_body)
+    response = await client.post("/users/login", data=login_body)
     assert response.status_code == 401
 
 
@@ -86,8 +86,8 @@ async def test_login_invalido_retorna_401(client, drop_users):
 async def test_email_sem_cadastro_retorna_401(client, drop_users):
     # Tenta fazer login com um email que não foi cadastrado
     login_body = {
-        "email": "naocadastrado@email.com",
+        "username": "naocadastrado@email.com",
         "password": "SenhaForte1",
     }
-    response = await client.post("/users/login", json=login_body)
+    response = await client.post("/users/login", data=login_body)
     assert response.status_code == 401

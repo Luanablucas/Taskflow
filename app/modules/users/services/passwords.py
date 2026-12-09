@@ -27,4 +27,4 @@ def create_access_token(token_data: dict):
     token_data["exp"] = expire_date
     return jwt.encode(claims=token_data, key=settings.SECRET_KEY, algorithm="HS256")
 
-    
+        

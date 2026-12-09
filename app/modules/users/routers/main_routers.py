@@ -1,7 +1,8 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, status, Depends
 from app.modules.users.actions.create_user import create_user
 from app.modules.users.actions.login import login
-from app.modules.users.models.user import SignUp, Login, RegisterMessage
+from app.modules.users.models.user import SignUp,RegisterMessage, AuthMessage
+from fastapi.security import OAuth2PasswordRequestForm
 
 router = APIRouter() 
 
@@ -9,6 +10,6 @@ router = APIRouter()
 async def create_user_router(user: SignUp):
     return await create_user(signup_user=user)
 
-@router.post("/login", name="Login", status_code=status.HTTP_200_OK)
-async def login_router(user: Login):
-    return await login(user=user)
+@router.post("/login", name="Login", status_code=status.HTTP_200_OK, response_model=AuthMessage)
+async def login_router(form: OAuth2PasswordRequestForm = Depends()):
+    return await login(form=form)

@@ -37,5 +37,7 @@ class Token(MainBaseModel):
     name: str
     email: str
 
-
+class AuthMessage(MainBaseModel):
+    access_token: str
+    token_type: str = "bearer"
 
