@@ -49,6 +49,7 @@ Pygments==2.21.0
 pymongo==4.20.2
 pyodmongo==1.7.0
 pytest==9.2.0
+pytest-asyncio==1.5.0
 python-dotenv==1.2.4
 python-jose==3.5.0
 python-multipart==0.0.34
