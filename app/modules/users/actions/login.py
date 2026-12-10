@@ -2,7 +2,7 @@ from app.modules.users.models.user import Token, AuthMessage
 from app.modules.users.models.user_db import User
 from app.core.database import db
 from app.modules.users.services.passwords import verify_password
-from app.modules.users.services.passwords import create_access_token
+from app.modules.users.services.auth import create_access_token
 from fastapi import HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from app.utils.string import to_lower_case
