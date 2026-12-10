@@ -6,6 +6,7 @@ from httpx import AsyncClient, ASGITransport
 from app.main import app
 from app.core.database import db
 from app.modules.users.models.user_db import User
+from app.modules.tasks.models.task import Task
 
 
 @pytest_asyncio.fixture
@@ -20,3 +21,37 @@ async def drop_users():
     await db._db[User._collection].drop()
     yield
     await db._db[User._collection].drop()
+
+async def criar_usuario_e_logar(client, email: str, password: str):
+    # Cria um usuário
+    user_data = {"email": email, "password": password, "name": "Teste", "phone": "11999999999"}
+    response = await client.post("/users/", json=user_data)
+    assert response.status_code == 201
+
+    # Faz login com o usuário criado
+    login_data = {"username": email, "password": password}
+    response = await client.post("/users/login", data=login_data)
+    assert response.status_code == 200
+
+    # Retorna o token de acesso
+    return response.json()["access_token"]
+
+@pytest_asyncio.fixture
+async def headers_a(client, drop_users):
+    email = "teste@example.com"
+    password = "SenhaForte1"
+    token = await criar_usuario_e_logar(client, email=email, password=password)
+    return {"Authorization": f"Bearer {token}"}
+
+@pytest_asyncio.fixture
+async def headers_b(client, drop_users):
+    email = "teste2@example.com"
+    password = "SenhaForte2"
+    token = await criar_usuario_e_logar(client, email=email, password=password)
+    return {"Authorization": f"Bearer {token}"}
+
+@pytest_asyncio.fixture
+async def drop_tasks():
+    await db._db[Task._collection].drop()
+    yield
+    await db._db[Task._collection].drop()
