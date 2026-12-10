@@ -23,6 +23,7 @@ class CriarTarefa(MainBaseModel):
 
 class Task(DbModel, CriarTarefa): #herda de entrada e da lib de banco. 
     _collection: ClassVar = "task"
+    owner_id: str
 
 
 
