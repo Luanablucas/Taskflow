@@ -6,7 +6,7 @@ from app.modules.tasks.actions.task_edit import task_edit
 from app.modules.tasks.actions.task_delete import task_delete
 from app.modules.tasks.actions.task_update import task_update
 from app.modules.tasks.actions.subtask_create import subtask_create
-from app.modules.tasks.models.task import TaskStatus, CriarTarefa, EditarTarefa
+from app.modules.tasks.models.task import TaskStatus, CriarTarefa, EditarTarefa, CriarSubtarefa
 from pyodmongo import Id
 from app.modules.users.services.auth import get_current_user
 
@@ -36,6 +36,6 @@ async def delete_task_router(id: Id, user = Depends(get_current_user)):
 async def update_task_router(id, dados: EditarTarefa, user=Depends(get_current_user)):
     return await task_update(id=id, dados=dados, user=user)
 
-@router.post("/{id}", name="subtasks",status_code=status.HTTP_200_OK)
-async def create_subtask_router(id: Id, user = Depends(get_current_user), titulo=str, concluida=bool):
-    return await subtask_create(id=id, user=user, titulo=titulo, concluida=concluida)
+@router.post("/{id}/subtasks", name="Adicionar Subtarefa",status_code=status.HTTP_201_CREATED)
+async def create_subtask_router(id: Id, dados: CriarSubtarefa, user = Depends(get_current_user)):
+    return await subtask_create(id=id, dados=dados, user=user)

@@ -126,6 +126,15 @@ async def test_editar_titulo(client, headers_a, drop_tasks):
     assert response.json()["titulo"] == "Novo"
     assert response.json()["descricao"] == "Descrição"   # o que não foi enviado continua igual
 
+@pytest.mark.asyncio
+async def test_editar_termino_antes_do_inicio_retorna_422(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": DEPOIS, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.patch(f"/tasks/{task_id}", json={"data_termino": AMANHA}, headers=headers_a)
+    assert response.status_code == 422
+
 
 @pytest.mark.asyncio
 async def test_editar_tarefa_finalizada_retorna_409(client, headers_a, drop_tasks):
@@ -137,4 +146,26 @@ async def test_editar_tarefa_finalizada_retorna_409(client, headers_a, drop_task
     await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
 
     response = await client.patch(f"/tasks/{task_id}", json={"titulo": "Novo"}, headers=headers_a)
+    assert response.status_code == 409
+
+@pytest.mark.asyncio
+async def test_adicionar_subtarefa_retorna_201(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.post(f"/tasks/{task_id}/subtasks", json={"titulo": "Passo 1"}, headers=headers_a)
+    assert response.status_code == 201
+    assert len(response.json()["subtarefas"]) == 1
+
+@pytest.mark.asyncio
+async def test_finalizar_com_subtarefa_aberta_retorna_409(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    await client.post(f"/tasks/{task_id}/subtasks", json={"titulo": "Passo 1"}, headers=headers_a)
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+
+    response = await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
     assert response.status_code == 409

@@ -8,4 +8,4 @@ def pode_mudar(atual: str, novo:str) -> bool:
     return novo in transicoes_status[atual]
 
 def pode_finalizar(subtarefas) -> bool:
-    ...
+    return all(sub.concluida for sub in subtarefas)

@@ -39,10 +39,10 @@ class Subtarefa(MainBaseModel):
     titulo: str = Field(min_length=1, max_length=120)
     concluida: bool = False 
 
-class CriarSubtarefa(MainBaseModel, Subtarefa):
-    ...
+class CriarSubtarefa(MainBaseModel):
+    titulo: str = Field(min_length=1, max_length=120)
 
-class Task(DbModel, CriarTarefa): #herda de entrada e da lib de banco. 
+class Task(DbModel, CriarTarefa): #Herda de entrada e da lib de banco. 
     _collection: ClassVar = "task"
     owner_id: str
     status: TaskStatus = "nao iniciado"
