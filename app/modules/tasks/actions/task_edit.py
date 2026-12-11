@@ -3,11 +3,14 @@ from app.modules.tasks.models.task import Task, TaskStatus
 from fastapi import HTTPException
 from app.modules.users.models.user_db import User
 from pyodmongo.queries import and_
+from app.modules.tasks.services.rules import pode_mudar
 
 async def task_edit(status: TaskStatus, id: str, user: User): #editar o status de uma tarefa puxando o id dela
     tarefa: Task = await db.find_one(Model=Task, query=and_(Task.id == id, Task.owner_id == str(user.id)))
     if tarefa is None: 
-        raise HTTPException(status_code=404, detail="Task not found or New status not found") 
+        raise HTTPException(status_code=404, detail="Task not found") 
+    if not pode_mudar(tarefa.status, status):
+        raise HTTPException(status_code=409, detail=f"Não é possível mudar de {tarefa.status} para {status}")
     tarefa.status = status
     await db.save(tarefa)
     return tarefa

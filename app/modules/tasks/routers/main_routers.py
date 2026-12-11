@@ -22,7 +22,7 @@ async def show_task_router(user = Depends(get_current_user)):
 async def show_one_task_router(id: Id, user = Depends(get_current_user)):
     return await get_task(id = id, user=user)
 
-@router.put("/{id}", name="Editar Tarefa", status_code=status.HTTP_200_OK)
+@router.patch("/{id}/status", name="Mudar status", status_code=status.HTTP_200_OK)
 async def edit_task_router(id: Id, status: TaskStatus, user = Depends(get_current_user)):
     return await task_edit(id=id, status=status, user=user)
 
