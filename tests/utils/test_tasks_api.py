@@ -114,3 +114,27 @@ async def test_finalizar_tarefa_preenche_concluida_em(client, headers_a, drop_ta
     response = await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
     assert response.status_code == 200
     assert response.json()["concluida_em"] is not None #Confere que o campo foi preenchido
+
+@pytest.mark.asyncio
+async def test_editar_titulo(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.patch(f"/tasks/{task_id}", json={"titulo": "Novo"}, headers=headers_a)
+    assert response.status_code == 200
+    assert response.json()["titulo"] == "Novo"
+    assert response.json()["descricao"] == "Descrição"   # o que não foi enviado continua igual
+
+
+@pytest.mark.asyncio
+async def test_editar_tarefa_finalizada_retorna_409(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
+
+    response = await client.patch(f"/tasks/{task_id}", json={"titulo": "Novo"}, headers=headers_a)
+    assert response.status_code == 409

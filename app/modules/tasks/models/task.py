@@ -2,7 +2,8 @@ from pyodmongo import DbModel, MainBaseModel, Field
 from pydantic import model_validator, field_validator
 from datetime import datetime, timezone
 from typing import Literal, ClassVar
-from app.utils.string import to_lower_case
+from app.modules.tasks.services.normalize import tags_em_minusculas, garantir_utc
+from bson import ObjectId
 
 TaskStatus = Literal["nao iniciado", "em andamento", "finalizado"]
 TaskPriority = Literal["baixa", "media", "alta"]
@@ -25,23 +26,50 @@ class CriarTarefa(MainBaseModel):
     # Coloca o UTC nas datas que chegam sem fuso
     @field_validator("data_inicio", "data_termino", mode="after")
     @classmethod
-    def garantir_utc(cls, value):
-        if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value
+    def validar_datas(cls, value):
+        return garantir_utc(value)
 
     @field_validator("tags", mode="after")
     @classmethod
     def tags_minusculas(cls, value):
-        return [to_lower_case(tag) for tag in value]
-       
-        
+        return tags_em_minusculas(value)
+
+class Subtarefa(MainBaseModel):
+    id: str = Field(default_factory=lambda: str (ObjectId()))
+    titulo: str = Field(min_length=1, max_length=120)
+    concluida: bool = False 
+
+class CriarSubtarefa(MainBaseModel, Subtarefa):
+    ...
+
 class Task(DbModel, CriarTarefa): #herda de entrada e da lib de banco. 
     _collection: ClassVar = "task"
     owner_id: str
     status: TaskStatus = "nao iniciado"
     concluida_em: datetime | None = None #O campo começa vazio
+    subtarefas: list[Subtarefa] = []
 
+class EditarTarefa(MainBaseModel):
+    titulo: str | None = Field(default=None, min_length=3, max_length=120)
+    descricao: str | None = None
+    nivel_prioridade: TaskPriority | None = None
+    data_inicio: datetime | None = None
+    data_termino: datetime | None = None
+    tags: list[str] | None = Field(default=None, max_length=5)
+    #Todos none, pois são todos opcionais
+
+    @field_validator("data_inicio", "data_termino", mode="after")
+    @classmethod
+    def validar_datas(cls, value):
+        return garantir_utc(value)
+
+    @field_validator("tags", mode="after")
+    @classmethod
+    def tags_minusculas(cls, value):
+        return tags_em_minusculas(value)
+
+
+    
 
 
     
