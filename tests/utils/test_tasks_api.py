@@ -1,4 +1,10 @@
 import pytest
+from datetime import datetime, timezone, timedelta
+
+ONTEM =  (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+AMANHA = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+DEPOIS = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+
 
 @pytest.mark.asyncio
 async def test_listar_tarefas_sem_token_retorna_401(client, drop_users):
@@ -8,7 +14,7 @@ async def test_listar_tarefas_sem_token_retorna_401(client, drop_users):
 @pytest.mark.asyncio
 async def test_dono_ve_tarefas(client, headers_a, drop_users, drop_tasks):
     # Cria uma tarefa para o usuário A
-    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "status": "nao iniciado", "data_inicio": "2024-01-01", "data_termino": "2024-01-02", "nivel_prioridade": "alta"}
+    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     assert response.status_code == 201
 
@@ -22,7 +28,7 @@ async def test_dono_ve_tarefas(client, headers_a, drop_users, drop_tasks):
 @pytest.mark.asyncio
 async def test_outro_usuario_nao_ve_tarefas(client, headers_a, headers_b, drop_users, drop_tasks):
     # Cria uma tarefa para o usuário A
-    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "status": "nao iniciado", "data_inicio": "2024-01-01", "data_termino": "2024-01-02", "nivel_prioridade": "alta"}
+    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     assert response.status_code == 201
 
@@ -35,7 +41,7 @@ async def test_outro_usuario_nao_ve_tarefas(client, headers_a, headers_b, drop_u
 @pytest.mark.asyncio
 async def test_outro_usuario_nao_acessa_tarefa_pelo_id(client, headers_a, headers_b, drop_users, drop_tasks):
     # Cria uma tarefa para o usuário A
-    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "status": "nao iniciado", "data_inicio": "2024-01-01", "data_termino": "2024-01-02", "nivel_prioridade": "alta"}
+    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     assert response.status_code == 201
     task_id = response.json()["id"]
@@ -56,7 +62,7 @@ async def test_outro_usuario_nao_acessa_tarefa_pelo_id(client, headers_a, header
 
 @pytest.mark.asyncio
 async def test_transicao_valida_retorna_200(client, headers_a, drop_tasks):
-    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "status": "nao iniciado", "data_inicio": "2024-01-01", "data_termino": "2024-01-02", "nivel_prioridade": "alta"}
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição",  "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     task_id = response.json()["id"]
 
@@ -66,9 +72,45 @@ async def test_transicao_valida_retorna_200(client, headers_a, drop_tasks):
 
 @pytest.mark.asyncio
 async def test_transicao_invalida_retorna_409(client, headers_a, drop_tasks):
-    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "status": "finalizado", "data_inicio": "2024-01-01", "data_termino": "2024-01-02", "nivel_prioridade": "alta"}
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     task_id = response.json()["id"]
     
-    response = await client.patch(f"/tasks/{task_id}/status", params={"status": "nao iniciado"}, headers=headers_a)
+    response = await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
     assert response.status_code == 409
+
+@pytest.mark.asyncio
+async def test_data_termino_no_passado_retorna_422(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": ONTEM, "data_termino": ONTEM, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    assert response.status_code == 422
+
+@pytest.mark.asyncio
+async def test_titulo_curto_retorna_422(client, headers_a, drop_tasks):
+    task_data = {"titulo": "ab", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    assert response.status_code == 422
+
+@pytest.mark.asyncio
+async def test_maximo_seis_tags(client, headers_a, drop_tasks):
+    task_data = {"titulo": "ab", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho", "estudo", "livros", "casa", "contas", "amigos", "familia"]}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    assert response.status_code == 422
+
+@pytest.mark.asyncio
+async def test_tag_maiuscula_retorna_201(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho", "ESTUDO"]}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    assert response.status_code == 201
+
+@pytest.mark.asyncio 
+async def test_finalizar_tarefa_preenche_concluida_em(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho", "ESTUDO"]}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+
+    response = await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
+    assert response.status_code == 200
+    assert response.json()["concluida_em"] is not None #Confere que o campo foi preenchido
