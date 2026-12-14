@@ -1,14 +1,12 @@
 from app.core.database import db
-from app.modules.tasks.models.task import Task, CriarTarefa, EditarTarefa
+from app.modules.tasks.models.task import EditarTarefa
 from app.modules.users.models.user_db import User
 from fastapi import HTTPException
 from datetime import datetime, timezone
-from pyodmongo.queries import and_
+from app.modules.tasks.services.find_tasks import buscar_tarefa_do_dono
 
 async def task_update(id: str, dados: EditarTarefa, user: User):
-    tarefa = await db.find_one(Model=Task, query=and_(Task.id == id, Task.owner_id == str(user.id)))
-    if tarefa is None:
-        raise HTTPException(status_code=404, detail="Task not found")
+    tarefa = await buscar_tarefa_do_dono(id, user)
     if tarefa.status == "finalizado":
         raise HTTPException(status_code=409, detail="Tarefa finalizada não pode ser editada")
     mudancas = dados.model_dump(exclude_none=True)

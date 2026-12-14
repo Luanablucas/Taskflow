@@ -15,6 +15,7 @@ class CriarTarefa(MainBaseModel):
     data_inicio: datetime
     data_termino: datetime
     tags: list[str] = Field(default=[], max_length=5)
+    deletado_em: datetime | None = None
 
     @model_validator(mode="after") #Roda este método automáticamente sempre que um objeto desssa classe ser criado.
     # Com o mode = after o método roda depois que o pydantic já validou os campos individuais

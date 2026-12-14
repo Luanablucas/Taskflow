@@ -206,3 +206,51 @@ async def test_subtarefa_inexistente_retorna_404(client, headers_a, drop_tasks):
 
     response = await client.patch(f"/tasks/{task_id}/subtasks/naoexiste", json={"concluida": True}, headers=headers_a)
     assert response.status_code == 404
+
+@pytest.mark.asyncio
+async def test_tarefa_apagada_some_da_lista(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "deletado_em": None}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    await client.delete(f"/tasks/{task_id}", headers=headers_a)
+
+    response = await client.get("/tasks/", headers = headers_a)
+    assert response.json() == []
+
+@pytest.mark.asyncio
+async def test_tarefa_apagada_retorna_404(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.delete(f"/tasks/{task_id}", headers=headers_a)
+    assert response.status_code == 204
+
+    response = await client.get(f"/tasks/{task_id}", headers=headers_a)
+    assert response.status_code == 404
+
+@pytest.mark.asyncio
+async def test_restore_traz_a_tarefa_de_volta(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    await client.delete(f"/tasks/{task_id}", headers=headers_a)
+
+    response = await client.post(f"/tasks/{task_id}/restore", headers=headers_a)
+    assert response.status_code == 200
+
+    response = await client.get(f"/tasks/{task_id}", headers=headers_a)
+    assert response.status_code == 200
+
+@pytest.mark.asyncio
+async def test_restore_de_tarefa_nao_apagada_retorna_404(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.post(f"/tasks/{task_id}/restore", headers=headers_a)
+    assert response.status_code == 404
+
+

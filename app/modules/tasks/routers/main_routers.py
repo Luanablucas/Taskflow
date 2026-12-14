@@ -8,6 +8,7 @@ from app.modules.tasks.actions.task_update import task_update
 from app.modules.tasks.actions.subtask_create import subtask_create
 from app.modules.tasks.actions.subtask_update import subtask_update
 from app.modules.tasks.actions.subtask_delete import subtask_delete
+from app.modules.tasks.actions.task_restore import task_restore
 from app.modules.tasks.models.task import TaskStatus, CriarTarefa, EditarTarefa, CriarSubtarefa, EditarSubtarefa
 from pyodmongo import Id
 from app.modules.users.services.auth import get_current_user
@@ -49,3 +50,7 @@ async def updade_subtask_router(id: Id, sub_id: str, dados: EditarSubtarefa, use
 @router.delete("/{id}/subtasks/{sub_id}", name="Excluir Subtarefa", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_subtask_router(id: Id, sub_id: str, user = Depends(get_current_user)):
     return await subtask_delete(id=id , sub_id=sub_id, user=user)
+
+@router.post("/{id}/restore", name="Restaurar Tarefa", status_code=status.HTTP_200_OK)
+async def restore_task_router(id: Id, user = Depends(get_current_user)):
+    return await task_restore(id=id, user=user)
