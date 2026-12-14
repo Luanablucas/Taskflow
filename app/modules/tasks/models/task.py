@@ -1,8 +1,9 @@
 from pyodmongo import DbModel, MainBaseModel, Field
-from pydantic import model_validator, field_validator
-from datetime import datetime
+from pydantic import model_validator, field_validator, computed_field
+from datetime import datetime, timezone
 from typing import Literal, ClassVar
 from app.modules.tasks.services.normalize import tags_em_minusculas, garantir_utc
+from app.modules.tasks.services.rules import esta_atrasada
 from bson import ObjectId
 
 TaskStatus = Literal["nao iniciado", "em andamento", "finalizado"]
@@ -15,7 +16,6 @@ class CriarTarefa(MainBaseModel):
     data_inicio: datetime
     data_termino: datetime
     tags: list[str] = Field(default=[], max_length=5)
-    deletado_em: datetime | None = None
 
     @model_validator(mode="after") #Roda este método automáticamente sempre que um objeto desssa classe ser criado.
     # Com o mode = after o método roda depois que o pydantic já validou os campos individuais
@@ -49,6 +49,12 @@ class Task(DbModel, CriarTarefa): #Herda de entrada e da lib de banco.
     status: TaskStatus = "nao iniciado"
     concluida_em: datetime | None = None #O campo começa vazio
     subtarefas: list[Subtarefa] = []
+    deletado_em: datetime | None = None
+
+    @computed_field
+    @property
+    def atrasada(self) -> bool:
+        return esta_atrasada(self.data_termino, self.status, datetime.now(timezone.utc))
 
 class EditarTarefa(MainBaseModel):
     titulo: str | None = Field(default=None, min_length=3, max_length=120)

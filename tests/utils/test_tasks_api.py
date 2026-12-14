@@ -1,5 +1,8 @@
 import pytest
 from datetime import datetime, timezone, timedelta
+from bson import ObjectId
+from app.core.database import db
+from app.modules.tasks.models.task import Task
 
 ONTEM =  (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
 AMANHA = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
@@ -285,3 +288,21 @@ async def test_filtrar_por_tag(client, headers_a, drop_tasks):
 
     response = await client.get("/tasks/", params={"tag": "TRABALHO"}, headers=headers_a)
     assert len(response.json()) == 1
+
+@pytest.mark.asyncio
+async def test_filtrar_atrasadas(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    passado = datetime.now(timezone.utc) - timedelta(days=3)
+    await db._db[Task._collection].update_one(
+        {"_id": ObjectId(task_id)},
+        {"$set": {"data_inicio": passado, "data_termino": passado}},
+    
+    )
+
+    response = await client.get("/tasks/", params={"atrasadas": True}, headers=headers_a)
+    assert len(response.json()) == 1
+    assert response.json()[0]["atrasada"] is True
