@@ -253,4 +253,35 @@ async def test_restore_de_tarefa_nao_apagada_retorna_404(client, headers_a, drop
     response = await client.post(f"/tasks/{task_id}/restore", headers=headers_a)
     assert response.status_code == 404
 
+@pytest.mark.asyncio
+async def test_filtrar_por_status(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+    await client.post("/tasks/", json=task_data, headers=headers_a)
 
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"status": "em andamento"}, headers=headers_a)
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+
+@pytest.mark.asyncio
+async def test_filtrar_por_prioridade(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["nivel_prioridade"] = "baixa"
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    
+    response = await client.get("/tasks/", params={"prioridade": "alta"}, headers=headers_a)
+    assert len(response.json()) == 1
+
+@pytest.mark.asyncio
+async def test_filtrar_por_tag(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho"]}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["tags"] = []
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"tag": "TRABALHO"}, headers=headers_a)
+    assert len(response.json()) == 1
