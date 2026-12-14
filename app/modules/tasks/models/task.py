@@ -1,18 +1,21 @@
-from pyodmongo import DbModel, MainBaseModel
-from pydantic import model_validator
+from pyodmongo import DbModel, MainBaseModel, Field
+from pydantic import model_validator, field_validator
 from datetime import datetime
 from typing import Literal, ClassVar
+from app.modules.tasks.services.normalize import tags_em_minusculas, garantir_utc
+from bson import ObjectId
 
 TaskStatus = Literal["nao iniciado", "em andamento", "finalizado"]
 TaskPriority = Literal["baixa", "media", "alta"]
 
 class CriarTarefa(MainBaseModel):
-    titulo: str
+    titulo: str = Field(max_length=120, min_length=3)
     descricao: str
     nivel_prioridade: TaskPriority
     data_inicio: datetime
     data_termino: datetime
-    status: TaskStatus
+    tags: list[str] = Field(default=[], max_length=5)
+    deletado_em: datetime | None = None
 
     @model_validator(mode="after") #Roda este método automáticamente sempre que um objeto desssa classe ser criado.
     # Com o mode = after o método roda depois que o pydantic já validou os campos individuais
@@ -21,10 +24,59 @@ class CriarTarefa(MainBaseModel):
             raise ValueError("A data de inicio não pode ser maior que a de fim")
         return self 
 
-class Task(DbModel, CriarTarefa): #herda de entrada e da lib de banco. 
+    # Coloca o UTC nas datas que chegam sem fuso
+    @field_validator("data_inicio", "data_termino", mode="after")
+    @classmethod
+    def validar_datas(cls, value):
+        return garantir_utc(value)
+
+    @field_validator("tags", mode="after")
+    @classmethod
+    def tags_minusculas(cls, value):
+        return tags_em_minusculas(value)
+
+class Subtarefa(MainBaseModel):
+    id: str = Field(default_factory=lambda: str (ObjectId()))
+    titulo: str = Field(min_length=1, max_length=120)
+    concluida: bool = False 
+
+class CriarSubtarefa(MainBaseModel):
+    titulo: str = Field(min_length=1, max_length=120)
+
+class Task(DbModel, CriarTarefa): #Herda de entrada e da lib de banco. 
     _collection: ClassVar = "task"
     owner_id: str
+    status: TaskStatus = "nao iniciado"
+    concluida_em: datetime | None = None #O campo começa vazio
+    subtarefas: list[Subtarefa] = []
 
+class EditarTarefa(MainBaseModel):
+    titulo: str | None = Field(default=None, min_length=3, max_length=120)
+    descricao: str | None = None
+    nivel_prioridade: TaskPriority | None = None
+    data_inicio: datetime | None = None
+    data_termino: datetime | None = None
+    tags: list[str] | None = Field(default=None, max_length=5)
+    #Todos none, pois são todos opcionais
+
+    @field_validator("data_inicio", "data_termino", mode="after")
+    @classmethod
+    def validar_datas(cls, value):
+        return garantir_utc(value)
+
+    @field_validator("tags", mode="after")
+    @classmethod
+    def tags_minusculas(cls, value):
+        return tags_em_minusculas(value)
+
+class EditarSubtarefa(MainBaseModel):
+    titulo: str | None = Field(default=None, min_length=1, max_length=120)
+    concluida: bool | None = None
+
+
+
+
+    
 
 
     

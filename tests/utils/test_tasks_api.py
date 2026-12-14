@@ -1,4 +1,9 @@
 import pytest
+from datetime import datetime, timezone, timedelta
+
+ONTEM =  (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+AMANHA = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+DEPOIS = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
 
 
 @pytest.mark.asyncio
@@ -9,7 +14,7 @@ async def test_listar_tarefas_sem_token_retorna_401(client, drop_users):
 @pytest.mark.asyncio
 async def test_dono_ve_tarefas(client, headers_a, drop_users, drop_tasks):
     # Cria uma tarefa para o usuário A
-    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "status": "nao iniciado", "data_inicio": "2024-01-01", "data_termino": "2024-01-02", "nivel_prioridade": "alta"}
+    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     assert response.status_code == 201
 
@@ -23,7 +28,7 @@ async def test_dono_ve_tarefas(client, headers_a, drop_users, drop_tasks):
 @pytest.mark.asyncio
 async def test_outro_usuario_nao_ve_tarefas(client, headers_a, headers_b, drop_users, drop_tasks):
     # Cria uma tarefa para o usuário A
-    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "status": "nao iniciado", "data_inicio": "2024-01-01", "data_termino": "2024-01-02", "nivel_prioridade": "alta"}
+    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     assert response.status_code == 201
 
@@ -36,7 +41,7 @@ async def test_outro_usuario_nao_ve_tarefas(client, headers_a, headers_b, drop_u
 @pytest.mark.asyncio
 async def test_outro_usuario_nao_acessa_tarefa_pelo_id(client, headers_a, headers_b, drop_users, drop_tasks):
     # Cria uma tarefa para o usuário A
-    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "status": "nao iniciado", "data_inicio": "2024-01-01", "data_termino": "2024-01-02", "nivel_prioridade": "alta"}
+    task_data = {"titulo": "Tarefa do Usuário A", "descricao": "Descrição da tarefa A", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     assert response.status_code == 201
     task_id = response.json()["id"]
@@ -45,7 +50,7 @@ async def test_outro_usuario_nao_acessa_tarefa_pelo_id(client, headers_a, header
     response = await client.get(f"/tasks/{task_id}", headers=headers_b)
     assert response.status_code == 404  # Usuário B não deve conseguir acessar a tarefa do usuário A
 
-    response = await client.put(f"/tasks/{task_id}", params={"status": "finalizado"}, headers=headers_b)
+    response = await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_b)
     assert response.status_code == 404  # Usuário B não deve conseguir editar a tarefa do usuário A
 
     response = await client.delete(f"/tasks/{task_id}", headers=headers_b)
@@ -54,3 +59,198 @@ async def test_outro_usuario_nao_acessa_tarefa_pelo_id(client, headers_a, header
     response = await client.get(f"/tasks/{task_id}", headers=headers_a)
     assert response.status_code == 200  # Usuário A deve conseguir acessar sua própria tarefa   
     assert response.json()["status"] == "nao iniciado"
+
+@pytest.mark.asyncio
+async def test_transicao_valida_retorna_200(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição",  "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+    assert response.status_code == 200
+    assert response.json()["status"] == "em andamento"
+
+@pytest.mark.asyncio
+async def test_transicao_invalida_retorna_409(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+    
+    response = await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
+    assert response.status_code == 409
+
+@pytest.mark.asyncio
+async def test_data_termino_no_passado_retorna_422(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": ONTEM, "data_termino": ONTEM, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    assert response.status_code == 422
+
+@pytest.mark.asyncio
+async def test_titulo_curto_retorna_422(client, headers_a, drop_tasks):
+    task_data = {"titulo": "ab", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    assert response.status_code == 422
+
+@pytest.mark.asyncio
+async def test_maximo_seis_tags(client, headers_a, drop_tasks):
+    task_data = {"titulo": "ab", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho", "estudo", "livros", "casa", "contas", "amigos", "familia"]}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    assert response.status_code == 422
+
+@pytest.mark.asyncio
+async def test_tag_maiuscula_retorna_201(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho", "ESTUDO"]}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    assert response.status_code == 201
+
+@pytest.mark.asyncio 
+async def test_finalizar_tarefa_preenche_concluida_em(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho", "ESTUDO"]}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+
+    response = await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
+    assert response.status_code == 200
+    assert response.json()["concluida_em"] is not None #Confere que o campo foi preenchido
+
+@pytest.mark.asyncio
+async def test_editar_titulo(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.patch(f"/tasks/{task_id}", json={"titulo": "Novo"}, headers=headers_a)
+    assert response.status_code == 200
+    assert response.json()["titulo"] == "Novo"
+    assert response.json()["descricao"] == "Descrição"   # o que não foi enviado continua igual
+
+@pytest.mark.asyncio
+async def test_editar_termino_antes_do_inicio_retorna_422(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": DEPOIS, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.patch(f"/tasks/{task_id}", json={"data_termino": AMANHA}, headers=headers_a)
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_editar_tarefa_finalizada_retorna_409(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
+
+    response = await client.patch(f"/tasks/{task_id}", json={"titulo": "Novo"}, headers=headers_a)
+    assert response.status_code == 409
+
+@pytest.mark.asyncio
+async def test_adicionar_subtarefa_retorna_201(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.post(f"/tasks/{task_id}/subtasks", json={"titulo": "Passo 1"}, headers=headers_a)
+    assert response.status_code == 201
+    assert len(response.json()["subtarefas"]) == 1
+
+@pytest.mark.asyncio
+async def test_finalizar_com_subtarefa_aberta_retorna_409(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    await client.post(f"/tasks/{task_id}/subtasks", json={"titulo": "Passo 1"}, headers=headers_a)
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+
+    response = await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
+    assert response.status_code == 409
+
+@pytest.mark.asyncio
+async def test_concluir_subtarefa_libera_finalização(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response =  await client.post(f"/tasks/{task_id}/subtasks", json={"titulo": "Passo 1"}, headers=headers_a)
+    sub_id = response.json()["subtarefas"][0]["id"]
+ 
+    response = await client.patch(f"/tasks/{task_id}/subtasks/{sub_id}", json={"concluida": True}, headers=headers_a)
+    assert response.status_code == 200
+    
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+    response = await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
+    assert response.status_code == 200
+
+@pytest.mark.asyncio 
+async def test_remover_subtarefa_retorna_204(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.post(f"/tasks/{task_id}/subtasks", json={"titulo": "Passo 1"}, headers=headers_a)
+    sub_id = response.json()["subtarefas"][0]["id"]
+
+    response = await client.delete(f"/tasks/{task_id}/subtasks/{sub_id}", headers=headers_a)
+    assert response.status_code == 204
+
+@pytest.mark.asyncio 
+async def test_subtarefa_inexistente_retorna_404(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.patch(f"/tasks/{task_id}/subtasks/naoexiste", json={"concluida": True}, headers=headers_a)
+    assert response.status_code == 404
+
+@pytest.mark.asyncio
+async def test_tarefa_apagada_some_da_lista(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "deletado_em": None}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    await client.delete(f"/tasks/{task_id}", headers=headers_a)
+
+    response = await client.get("/tasks/", headers = headers_a)
+    assert response.json() == []
+
+@pytest.mark.asyncio
+async def test_tarefa_apagada_retorna_404(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.delete(f"/tasks/{task_id}", headers=headers_a)
+    assert response.status_code == 204
+
+    response = await client.get(f"/tasks/{task_id}", headers=headers_a)
+    assert response.status_code == 404
+
+@pytest.mark.asyncio
+async def test_restore_traz_a_tarefa_de_volta(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    await client.delete(f"/tasks/{task_id}", headers=headers_a)
+
+    response = await client.post(f"/tasks/{task_id}/restore", headers=headers_a)
+    assert response.status_code == 200
+
+    response = await client.get(f"/tasks/{task_id}", headers=headers_a)
+    assert response.status_code == 200
+
+@pytest.mark.asyncio
+async def test_restore_de_tarefa_nao_apagada_retorna_404(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.post(f"/tasks/{task_id}/restore", headers=headers_a)
+    assert response.status_code == 404
+
+

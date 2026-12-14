@@ -1,11 +1,9 @@
-from app.core.database import db
-from app.modules.tasks.models.task import Task
-from fastapi import HTTPException
+from datetime import datetime, timezone
 from app.modules.users.models.user_db import User
-from pyodmongo.queries import and_
+from app.modules.tasks.services.find_tasks import buscar_tarefa_do_dono
+from app.core.database import db
 
 async def task_delete(id: str, user: User): #excluir uma tarefa
-    tarefa = await db.find_one(Model=Task, query=and_(Task.id == id, Task.owner_id == str(user.id)))
-    if tarefa is None: 
-        raise HTTPException(status_code=404, detail="Task not found")
-    await db.delete(Model=Task, query=Task.id == id)
+    tarefa = await buscar_tarefa_do_dono(id, user)
+    tarefa.deletado_em = datetime.now(timezone.utc)
+    await db.save(tarefa)
