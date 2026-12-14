@@ -1,6 +1,6 @@
 from pyodmongo import DbModel, MainBaseModel, Field
 from pydantic import model_validator, field_validator
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Literal, ClassVar
 from app.modules.tasks.services.normalize import tags_em_minusculas, garantir_utc
 from bson import ObjectId
@@ -67,6 +67,12 @@ class EditarTarefa(MainBaseModel):
     @classmethod
     def tags_minusculas(cls, value):
         return tags_em_minusculas(value)
+
+class EditarSubtarefa(MainBaseModel):
+    titulo: str | None = Field(default=None, min_length=1, max_length=120)
+    concluida: bool | None = None
+
+
 
 
     

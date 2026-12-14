@@ -169,3 +169,40 @@ async def test_finalizar_com_subtarefa_aberta_retorna_409(client, headers_a, dro
 
     response = await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
     assert response.status_code == 409
+
+@pytest.mark.asyncio
+async def test_concluir_subtarefa_libera_finalização(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response =  await client.post(f"/tasks/{task_id}/subtasks", json={"titulo": "Passo 1"}, headers=headers_a)
+    sub_id = response.json()["subtarefas"][0]["id"]
+ 
+    response = await client.patch(f"/tasks/{task_id}/subtasks/{sub_id}", json={"concluida": True}, headers=headers_a)
+    assert response.status_code == 200
+    
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+    response = await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers_a)
+    assert response.status_code == 200
+
+@pytest.mark.asyncio 
+async def test_remover_subtarefa_retorna_204(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.post(f"/tasks/{task_id}/subtasks", json={"titulo": "Passo 1"}, headers=headers_a)
+    sub_id = response.json()["subtarefas"][0]["id"]
+
+    response = await client.delete(f"/tasks/{task_id}/subtasks/{sub_id}", headers=headers_a)
+    assert response.status_code == 204
+
+@pytest.mark.asyncio 
+async def test_subtarefa_inexistente_retorna_404(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+
+    response = await client.patch(f"/tasks/{task_id}/subtasks/naoexiste", json={"concluida": True}, headers=headers_a)
+    assert response.status_code == 404
