@@ -8,10 +8,12 @@ from bson import ObjectId
 
 TaskStatus = Literal["nao iniciado", "em andamento", "finalizado"]
 TaskPriority = Literal["baixa", "media", "alta"]
+TaskOrdenacao = Literal["data_termino", "data_inicio", "titulo"]
+TaskOrdem = Literal["asc", "desc"]
 
 class CriarTarefa(MainBaseModel):
-    titulo: str = Field(max_length=120, min_length=3)
-    descricao: str
+    titulo: str = Field(max_length=120, min_length=3, text_index=True)
+    descricao: str = Field(text_index=True)
     nivel_prioridade: TaskPriority
     data_inicio: datetime
     data_termino: datetime

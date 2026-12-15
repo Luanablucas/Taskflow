@@ -7,7 +7,7 @@ from app.modules.tasks.models.task import Task
 ONTEM =  (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
 AMANHA = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
 DEPOIS = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
-
+LONGE =  (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
 
 @pytest.mark.asyncio
 async def test_listar_tarefas_sem_token_retorna_401(client, drop_users):
@@ -306,3 +306,46 @@ async def test_filtrar_atrasadas(client, headers_a, drop_tasks):
     response = await client.get("/tasks/", params={"atrasadas": True}, headers=headers_a)
     assert len(response.json()) == 1
     assert response.json()[0]["atrasada"] is True
+
+@pytest.mark.asyncio
+async def test_busca_no_titulo(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Estudar Python", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["titulo"] = "Comprar pão"
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"busca": "python"}, headers=headers_a)
+    assert len(response.json()) == 1
+    assert response.json()[0]["titulo"] == "Estudar Python"
+
+@pytest.mark.asyncio
+async def test_busca_na_descricao(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Estudar Python", "descricao": "Revisar Código", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["descricao"] = "Lavar a louça"
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"busca": "código"}, headers=headers_a)
+    assert len(response.json()) == 1
+
+@pytest.mark.asyncio
+async def test_ordem_crescente(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Longe", "descricao": "Revisar Código", "data_inicio": AMANHA, "data_termino": LONGE, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["titulo"] = "Perto"
+    task_data["data_termino"] = DEPOIS
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"ordenar": "data_termino"}, headers=headers_a)
+    assert response.json()[0]["titulo"] == "Perto"
+
+@pytest.mark.asyncio
+async def test_ordenar_decrescente(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Perto", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["titulo"] = "Longe"
+    task_data["data_termino"] = LONGE
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"ordenar": "data_termino", "ordem": "desc"}, headers=headers_a)
+    assert response.json()[0]["titulo"] == "Longe"

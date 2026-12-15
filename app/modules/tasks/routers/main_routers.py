@@ -9,7 +9,7 @@ from app.modules.tasks.actions.subtask_create import subtask_create
 from app.modules.tasks.actions.subtask_update import subtask_update
 from app.modules.tasks.actions.subtask_delete import subtask_delete
 from app.modules.tasks.actions.task_restore import task_restore
-from app.modules.tasks.models.task import TaskStatus, CriarTarefa, EditarTarefa, CriarSubtarefa, EditarSubtarefa, TaskPriority
+from app.modules.tasks.models.task import TaskStatus, CriarTarefa, EditarTarefa, CriarSubtarefa, EditarSubtarefa, TaskPriority, TaskOrdenacao, TaskOrdem
 from pyodmongo import Id
 from app.modules.users.services.auth import get_current_user
 
@@ -25,9 +25,12 @@ async def show_task_router(
     prioridade: TaskPriority | None = None,
     tag: str | None = None,
     atrasadas: bool | None = None,
+    busca: str | None = None,
     user = Depends(get_current_user),
+    ordenar: TaskOrdenacao | None = None,
+    ordem: TaskOrdem = "asc",
 ):
-    return await get_tasks(user=user, status=status,atrasadas=atrasadas, prioridade=prioridade, tag=tag)
+    return await get_tasks(user=user, status=status,atrasadas=atrasadas,busca=busca, prioridade=prioridade,ordenar=ordenar, ordem=ordem, tag=tag, )
 
 @router.get("/{id}", name="Mostrar Tarefa", status_code=status.HTTP_200_OK)
 async def show_one_task_router(id: Id, user = Depends(get_current_user)):
