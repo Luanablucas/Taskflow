@@ -6,6 +6,12 @@ services:
       - 27017:27017 
     volumes:
       - mongo-data:/data/db
+  mailpit:
+    image: axllent/mailpit
+    container_name: mailpit
+    ports:
+    - 1025:1025
+    - 8025:8025
      
 volumes:
   mongo-data:
