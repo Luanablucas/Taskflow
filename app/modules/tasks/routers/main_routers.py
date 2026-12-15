@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status, Depends
+from fastapi import APIRouter, status, Depends, Query
 from app.modules.tasks.actions.create_task import create_task
 from app.modules.tasks.actions.get_tasks import get_tasks
 from app.modules.tasks.actions.get_task import get_task
@@ -9,7 +9,7 @@ from app.modules.tasks.actions.subtask_create import subtask_create
 from app.modules.tasks.actions.subtask_update import subtask_update
 from app.modules.tasks.actions.subtask_delete import subtask_delete
 from app.modules.tasks.actions.task_restore import task_restore
-from app.modules.tasks.models.task import TaskStatus, CriarTarefa, EditarTarefa, CriarSubtarefa, EditarSubtarefa
+from app.modules.tasks.models.task import TaskStatus, CriarTarefa, EditarTarefa, CriarSubtarefa, EditarSubtarefa, TaskPriority, TaskOrdenacao, TaskOrdem
 from pyodmongo import Id
 from app.modules.users.services.auth import get_current_user
 
@@ -20,8 +20,19 @@ async def create_task_router(dados: CriarTarefa, user = Depends(get_current_user
     return await create_task(task=dados, user=user)
 
 @router.get("/", name="Listar Tarefas", status_code=status.HTTP_200_OK) 
-async def show_task_router(user = Depends(get_current_user)):
-    return await get_tasks(user=user)
+async def show_task_router(
+    status: TaskStatus | None = None,
+    prioridade: TaskPriority | None = None,
+    tag: str | None = None,
+    atrasadas: bool | None = None,
+    busca: str | None = None,
+    user = Depends(get_current_user),
+    ordenar: TaskOrdenacao | None = None,
+    ordem: TaskOrdem = "asc",
+    pagina: int = Query(default=1, ge=1),
+    por_pagina: int = Query(default=10, ge=1, le=100),
+):
+    return await get_tasks(user=user, status=status,atrasadas=atrasadas,busca=busca, prioridade=prioridade,ordenar=ordenar, ordem=ordem, tag=tag, pagina=pagina, por_pagina=por_pagina )
 
 @router.get("/{id}", name="Mostrar Tarefa", status_code=status.HTTP_200_OK)
 async def show_one_task_router(id: Id, user = Depends(get_current_user)):

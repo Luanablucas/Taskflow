@@ -1,10 +1,13 @@
 import pytest
 from datetime import datetime, timezone, timedelta
+from bson import ObjectId
+from app.core.database import db
+from app.modules.tasks.models.task import Task
 
 ONTEM =  (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
 AMANHA = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
 DEPOIS = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
-
+LONGE =  (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
 
 @pytest.mark.asyncio
 async def test_listar_tarefas_sem_token_retorna_401(client, drop_users):
@@ -21,7 +24,7 @@ async def test_dono_ve_tarefas(client, headers_a, drop_users, drop_tasks):
     # Lista as tarefas do usuário A
     response = await client.get("/tasks/", headers=headers_a)
     assert response.status_code == 200
-    tasks = response.json()
+    tasks = response.json()["docs"]
     assert len(tasks) == 1
     assert tasks[0]["titulo"] == "Tarefa do Usuário A"
 
@@ -35,7 +38,7 @@ async def test_outro_usuario_nao_ve_tarefas(client, headers_a, headers_b, drop_u
     # Lista as tarefas do usuário B (que não criou nenhuma tarefa)
     response = await client.get("/tasks/", headers=headers_b)
     assert response.status_code == 200
-    tasks = response.json()
+    tasks = response.json()["docs"]
     assert len(tasks) == 0  # Usuário B não deve ver tarefas do usuário A   
 
 @pytest.mark.asyncio
@@ -216,7 +219,7 @@ async def test_tarefa_apagada_some_da_lista(client, headers_a, drop_tasks):
     await client.delete(f"/tasks/{task_id}", headers=headers_a)
 
     response = await client.get("/tasks/", headers = headers_a)
-    assert response.json() == []
+    assert response.json()["docs"] == []
 
 @pytest.mark.asyncio
 async def test_tarefa_apagada_retorna_404(client, headers_a, drop_tasks):
@@ -253,4 +256,123 @@ async def test_restore_de_tarefa_nao_apagada_retorna_404(client, headers_a, drop
     response = await client.post(f"/tasks/{task_id}/restore", headers=headers_a)
     assert response.status_code == 404
 
+@pytest.mark.asyncio
+async def test_filtrar_por_status(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+    await client.post("/tasks/", json=task_data, headers=headers_a)
 
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"status": "em andamento"}, headers=headers_a)
+    assert response.status_code == 200
+    assert len(response.json()["docs"]) == 1
+
+@pytest.mark.asyncio
+async def test_filtrar_por_prioridade(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["nivel_prioridade"] = "baixa"
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    
+    response = await client.get("/tasks/", params={"prioridade": "alta"}, headers=headers_a)
+    assert len(response.json()["docs"]) == 1
+
+@pytest.mark.asyncio
+async def test_filtrar_por_tag(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho"]}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["tags"] = []
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"tag": "TRABALHO"}, headers=headers_a)
+    assert len(response.json()["docs"]) == 1
+
+@pytest.mark.asyncio
+async def test_filtrar_atrasadas(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    passado = datetime.now(timezone.utc) - timedelta(days=3)
+    await db._db[Task._collection].update_one(
+        {"_id": ObjectId(task_id)},
+        {"$set": {"data_inicio": passado, "data_termino": passado}},
+    
+    )
+
+    response = await client.get("/tasks/", params={"atrasadas": True}, headers=headers_a)
+    assert len(response.json()["docs"]) == 1
+    assert response.json()["docs"][0]["atrasada"] is True
+
+@pytest.mark.asyncio
+async def test_busca_no_titulo(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Estudar Python", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["titulo"] = "Comprar pão"
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"busca": "python"}, headers=headers_a)
+    assert len(response.json()["docs"]) == 1
+    assert response.json()["docs"][0]["titulo"] == "Estudar Python"
+
+@pytest.mark.asyncio
+async def test_busca_na_descricao(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Estudar Python", "descricao": "Revisar Código", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["descricao"] = "Lavar a louça"
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"busca": "código"}, headers=headers_a)
+    assert len(response.json()["docs"]) == 1
+
+@pytest.mark.asyncio
+async def test_ordem_crescente(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Longe", "descricao": "Revisar Código", "data_inicio": AMANHA, "data_termino": LONGE, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["titulo"] = "Perto"
+    task_data["data_termino"] = DEPOIS
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"ordenar": "data_termino"}, headers=headers_a)
+    assert response.json()["docs"][0]["titulo"] == "Perto"
+
+@pytest.mark.asyncio
+async def test_ordenar_decrescente(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Perto", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["titulo"] = "Longe"
+    task_data["data_termino"] = LONGE
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"ordenar": "data_termino", "ordem": "desc"}, headers=headers_a)
+    assert response.json()["docs"][0]["titulo"] == "Longe"
+
+@pytest.mark.asyncio 
+async def test_primeira_pagina(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Perto", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "por_pagina":2}
+    for _ in range(3):
+        await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"por_pagina": 2}, headers=headers_a)
+    assert len(response.json()["docs"]) == 2
+    assert response.json()["page_quantity"] == 2
+    
+@pytest.mark.asyncio 
+async def test_segunda_pagina(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Perto", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "por_pagina":2}
+    for _ in range(3):
+        await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/", params={"por_pagina": 2, "pagina": 2}, headers=headers_a)
+    assert len(response.json()["docs"]) == 1
+
+@pytest.mark.asyncio 
+async def test_indice_composto_criado(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    indices = await db._db[Task._collection].index_information()
+    assert "owner_status_termino" in indices
