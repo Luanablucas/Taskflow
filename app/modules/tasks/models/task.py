@@ -1,4 +1,5 @@
 from pyodmongo import DbModel, MainBaseModel, Field
+from pymongo import IndexModel, ASCENDING, TEXT
 from pydantic import model_validator, field_validator, computed_field
 from datetime import datetime, timezone
 from typing import Literal, ClassVar
@@ -12,7 +13,7 @@ TaskOrdenacao = Literal["data_termino", "data_inicio", "titulo"]
 TaskOrdem = Literal["asc", "desc"]
 
 class CriarTarefa(MainBaseModel):
-    titulo: str = Field(max_length=120, min_length=3, text_index=True)
+    titulo: str = Field(max_length=120, min_length=3)
     descricao: str = Field(text_index=True)
     nivel_prioridade: TaskPriority
     data_inicio: datetime
@@ -47,6 +48,13 @@ class CriarSubtarefa(MainBaseModel):
 
 class Task(DbModel, CriarTarefa): #Herda de entrada e da lib de banco. 
     _collection: ClassVar = "task"
+    _indexes: ClassVar = [
+        IndexModel(
+            [("owner_id", ASCENDING), ("status", ASCENDING), ("data_termino", ASCENDING)],
+            name="owner_status_termino",
+        ),
+        IndexModel([("titulo", TEXT), ("descricao", TEXT)], name="texts"),
+    ]
     owner_id: str
     status: TaskStatus = "nao iniciado"
     concluida_em: datetime | None = None #O campo começa vazio

@@ -5,7 +5,7 @@ from pyodmongo.queries import and_, text, sort
 from app.utils.string import to_lower_case
 from datetime import datetime, timezone
 
-async def get_tasks(user: User, status=None, busca=None, prioridade=None, atrasadas=None,tag=None, ordenar=None, ordem ="asc"):  
+async def get_tasks(user: User, status=None, busca=None, prioridade=None, pagina=1, por_pagina=10, atrasadas=None,tag=None, ordenar=None, ordem ="asc"):  
     condicoes = [Task.owner_id == str(user.id), Task.deletado_em == None]
     if status:
         condicoes.append(Task.status == status)
@@ -31,5 +31,8 @@ async def get_tasks(user: User, status=None, busca=None, prioridade=None, atrasa
     tarefas = await db.find_many(
         Model=Task,
         query=and_(*condicoes),
-        sort=ordenacao)
+        sort=ordenacao,
+        paginate=True,
+        current_page=pagina,
+        docs_per_page=por_pagina,)
     return tarefas

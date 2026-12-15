@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status, Depends
+from fastapi import APIRouter, status, Depends, Query
 from app.modules.tasks.actions.create_task import create_task
 from app.modules.tasks.actions.get_tasks import get_tasks
 from app.modules.tasks.actions.get_task import get_task
@@ -29,8 +29,10 @@ async def show_task_router(
     user = Depends(get_current_user),
     ordenar: TaskOrdenacao | None = None,
     ordem: TaskOrdem = "asc",
+    pagina: int = Query(default=1, ge=1),
+    por_pagina: int = Query(default=10, ge=1, le=100),
 ):
-    return await get_tasks(user=user, status=status,atrasadas=atrasadas,busca=busca, prioridade=prioridade,ordenar=ordenar, ordem=ordem, tag=tag, )
+    return await get_tasks(user=user, status=status,atrasadas=atrasadas,busca=busca, prioridade=prioridade,ordenar=ordenar, ordem=ordem, tag=tag, pagina=pagina, por_pagina=por_pagina )
 
 @router.get("/{id}", name="Mostrar Tarefa", status_code=status.HTTP_200_OK)
 async def show_one_task_router(id: Id, user = Depends(get_current_user)):
