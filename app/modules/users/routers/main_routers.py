@@ -1,9 +1,10 @@
 from fastapi import APIRouter, status, Depends
 from app.modules.users.actions.create_user import create_user
 from app.modules.users.actions.login import login
-from app.modules.users.models.user import SignUp,RegisterMessage, AuthMessage, UserResponse
+from app.modules.users.models.user import SignUp,RegisterMessage, AuthMessage, UserResponse, PasswordChange
 from app.modules.users.services.auth import get_current_user
 from fastapi.security import OAuth2PasswordRequestForm
+from app.modules.users.actions.change_password import change_password
 
 router = APIRouter() 
 
@@ -18,3 +19,16 @@ async def login_router(form: OAuth2PasswordRequestForm = Depends()):
 @router.get("/me", name="Obter Usuário Atual", status_code=status.HTTP_200_OK, response_model=UserResponse)
 async def get_current_user_router(current_user = Depends(get_current_user)):
     return current_user
+
+@router.post("/me/change-password", name="Trocar Senha", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password_router(dados: PasswordChange, user = Depends(get_current_user)):
+    await change_password(dados=dados, user=user)
+
+# @router.post("/auth/forgot-password", name="Esqueci a Senha", status_code=status.HTTP_200_OK)
+# async def forgot_password_router(current_user = Depends(get_current_user)):
+#     return await password_forgot(user=user)
+
+# @router.post("/auth/reset-password", name="Resetar a Senha", status_code=status.HTTP_200_OK)
+# async def reset_password_router(current_user = Depends(get_current_user)):
+#     return await password_reset(user=user)
+

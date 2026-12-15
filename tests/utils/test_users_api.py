@@ -91,3 +91,28 @@ async def test_email_sem_cadastro_retorna_401(client, drop_users):
     }
     response = await client.post("/users/login", data=login_body)
     assert response.status_code == 401
+
+@pytest.mark.asyncio
+async def test_trocar_senha_retorna_204(client, headers_a):
+    body = {"senha_atual": "SenhaForte1", "nova_senha": "NovaSenha1"}
+    response = await client.post("/users/me/change-password", json=body, headers=headers_a)
+    assert response.status_code == 204
+
+    # Prova que a senha nova funciona de verdade no login
+    login_data = {"username": "teste@example.com", "password": "NovaSenha1"}
+    response = await client.post("/users/login", data=login_data)
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_trocar_senha_com_senha_atual_errada_retorna_400(client, headers_a):
+    body = {"senha_atual": "Errada123", "nova_senha": "NovaSenha1"}
+    response = await client.post("/users/me/change-password", json=body, headers=headers_a)
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_trocar_senha_fraca_retorna_422(client, headers_a):
+    body = {"senha_atual": "SenhaForte1", "nova_senha": "fraca"}
+    response = await client.post("/users/me/change-password", json=body, headers=headers_a)
+    assert response.status_code == 422

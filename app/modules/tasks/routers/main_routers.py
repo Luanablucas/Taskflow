@@ -65,3 +65,5 @@ async def delete_subtask_router(id: Id, sub_id: str, user = Depends(get_current_
 @router.post("/{id}/restore", name="Restaurar Tarefa", status_code=status.HTTP_200_OK)
 async def restore_task_router(id: Id, user = Depends(get_current_user)):
     return await task_restore(id=id, user=user)
+
+

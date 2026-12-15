@@ -44,3 +44,11 @@ class UserResponse(MainBaseModel):
     phone: str
     email: EmailStr
 
+class PasswordChange(MainBaseModel):
+    senha_atual: str
+    nova_senha: str
+
+    @field_validator("nova_senha", mode="after")
+    @classmethod
+    def validate_password_register(cls, value):
+        return validate_password(value)
