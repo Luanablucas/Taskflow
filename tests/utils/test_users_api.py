@@ -176,3 +176,34 @@ async def test_reset_password_token_expirado_retorna_400(client, headers_a, drop
 
     response = await client.post("/users/reset-password", json={"token": token, "nova_senha": "NovaSenha1"})
     assert response.status_code == 400
+
+async def errar_login(client, vezes):
+    for _ in range(vezes):
+        await client.post("/users/login", data={"username": "teste@example.com", "password": "SenhaErrada1"})
+
+
+@pytest.mark.asyncio
+async def test_sexta_tentativa_errada_retorna_423(client, headers_a):
+    await errar_login(client, 5)
+
+    response = await client.post("/users/login", data={"username": "teste@example.com", "password": "SenhaErrada1"})
+    assert response.status_code == 423
+
+
+@pytest.mark.asyncio
+async def test_bloqueio_vale_mesmo_com_senha_certa(client, headers_a):
+    await errar_login(client, 5)
+
+    response = await client.post("/users/login", data={"username": "teste@example.com", "password": "SenhaForte1"})
+    assert response.status_code == 423
+
+
+@pytest.mark.asyncio
+async def test_login_certo_zera_as_tentativas(client, headers_a):
+    await errar_login(client, 4)
+    response = await client.post("/users/login", data={"username": "teste@example.com", "password": "SenhaForte1"})
+    assert response.status_code == 200
+
+    await errar_login(client, 4)
+    response = await client.post("/users/login", data={"username": "teste@example.com", "password": "SenhaErrada1"})
+    assert response.status_code == 401
