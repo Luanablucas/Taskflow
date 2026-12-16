@@ -44,3 +44,28 @@ class UserResponse(MainBaseModel):
     phone: str
     email: EmailStr
 
+class PasswordChange(MainBaseModel):
+    senha_atual: str
+    nova_senha: str
+
+    @field_validator("nova_senha", mode="after")
+    @classmethod
+    def validate_password_register(cls, value):
+        return validate_password(value)
+
+class EsqueciSenha(MainBaseModel):
+    email: EmailStr
+
+    @field_validator("email", mode="after")
+    @classmethod
+    def validate_email(cls, value):
+        return to_lower_case(value)
+
+class RedefinirSenha(MainBaseModel):
+    token: str
+    nova_senha: str
+
+    @field_validator("nova_senha", mode="after")
+    @classmethod
+    def validate_password_register(cls, value):
+        return validate_password(value)

@@ -1,4 +1,7 @@
 import pytest
+from datetime import datetime, timedelta, timezone
+from app.core.database import db
+from app.modules.users.models.password_reset import PasswordReset
 
 @pytest.mark.asyncio #avisa ao pytest que esse teste é async.
 async def test_cadastro_valido_retorna_201(client, drop_users):
@@ -91,3 +94,85 @@ async def test_email_sem_cadastro_retorna_401(client, drop_users):
     }
     response = await client.post("/users/login", data=login_body)
     assert response.status_code == 401
+
+@pytest.mark.asyncio
+async def test_trocar_senha_retorna_204(client, headers_a):
+    body = {"senha_atual": "SenhaForte1", "nova_senha": "NovaSenha1"}
+    response = await client.post("/users/me/change-password", json=body, headers=headers_a)
+    assert response.status_code == 204
+
+    # Prova que a senha nova funciona de verdade no login
+    login_data = {"username": "teste@example.com", "password": "NovaSenha1"}
+    response = await client.post("/users/login", data=login_data)
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_trocar_senha_com_senha_atual_errada_retorna_400(client, headers_a):
+    body = {"senha_atual": "Errada123", "nova_senha": "NovaSenha1"}
+    response = await client.post("/users/me/change-password", json=body, headers=headers_a)
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_trocar_senha_fraca_retorna_422(client, headers_a):
+    body = {"senha_atual": "SenhaForte1", "nova_senha": "fraca"}
+    response = await client.post("/users/me/change-password", json=body, headers=headers_a)
+    assert response.status_code == 422
+
+async def pedir_reset(client, emails_enviados):
+    await client.post("/users/forgot-password", json={"email": "teste@example.com"})
+    corpo = emails_enviados[0]["corpo"]
+    return corpo.split(": ")[1].split("\n")[0]
+
+
+@pytest.mark.asyncio
+async def test_forgot_password_envia_email(client, headers_a, drop_resets, emails_enviados):
+    response = await client.post("/users/forgot-password", json={"email": "teste@example.com"})
+    assert response.status_code == 202
+    assert len(emails_enviados) == 1
+    assert emails_enviados[0]["para"] == "teste@example.com"
+
+
+@pytest.mark.asyncio
+async def test_forgot_password_email_inexistente_retorna_202_sem_email(client, drop_users, drop_resets, emails_enviados):
+    response = await client.post("/users/forgot-password", json={"email": "ninguem@example.com"})
+    assert response.status_code == 202
+    assert emails_enviados == []
+
+
+@pytest.mark.asyncio
+async def test_reset_password_valido_troca_a_senha(client, headers_a, drop_resets, emails_enviados):
+    token = await pedir_reset(client, emails_enviados)
+
+    response = await client.post("/users/reset-password", json={"token": token, "nova_senha": "NovaSenha1"})
+    assert response.status_code == 204
+
+    response = await client.post("/users/login", data={"username": "teste@example.com", "password": "NovaSenha1"})
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_reset_password_token_invalido_retorna_400(client, headers_a, drop_resets):
+    response = await client.post("/users/reset-password", json={"token": "token-falso", "nova_senha": "NovaSenha1"})
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_reset_password_token_usado_retorna_400(client, headers_a, drop_resets, emails_enviados):
+    token = await pedir_reset(client, emails_enviados)
+    await client.post("/users/reset-password", json={"token": token, "nova_senha": "NovaSenha1"})
+
+    response = await client.post("/users/reset-password", json={"token": token, "nova_senha": "OutraSenha1"})
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_reset_password_token_expirado_retorna_400(client, headers_a, drop_resets, emails_enviados):
+    token = await pedir_reset(client, emails_enviados)
+
+    passado = datetime.now(timezone.utc) - timedelta(minutes=1)
+    await db._db[PasswordReset._collection].update_many({}, {"$set": {"expira_em": passado}})
+
+    response = await client.post("/users/reset-password", json={"token": token, "nova_senha": "NovaSenha1"})
+    assert response.status_code == 400
