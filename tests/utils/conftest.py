@@ -1,13 +1,14 @@
 import os 
 os.environ["DB_NAME"] = "taskflow_test"  # Define a variável de ambiente TESTING como "1" para indicar que estamos em um ambiente de teste
 
+import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from app.main import app
 from app.core.database import db
 from app.modules.users.models.user_db import User
 from app.modules.tasks.models.task import Task
-
+from app.modules.users.models.password_reset import PasswordReset
 
 @pytest_asyncio.fixture
 async def client():
@@ -55,3 +56,22 @@ async def drop_tasks():
     await db._db[Task._collection].drop()
     yield
     await db._db[Task._collection].drop()
+
+@pytest_asyncio.fixture
+async def drop_resets():
+    await db._db[PasswordReset._collection].drop()
+    yield
+    await db._db[PasswordReset._collection].drop()
+
+@pytest.fixture
+def emails_enviados(monkeypatch):
+    enviados = []
+
+    def enviar_email_falso(para, assunto, corpo):
+        enviados.append({"para": para, "assunto": assunto, "corpo": corpo})
+
+    monkeypatch.setattr(
+    "app.modules.users.actions.forgot_password.enviar_email",
+    enviar_email_falso, 
+    )
+    return enviados

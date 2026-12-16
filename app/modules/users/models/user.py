@@ -60,3 +60,12 @@ class EsqueciSenha(MainBaseModel):
     @classmethod
     def validate_email(cls, value):
         return to_lower_case(value)
+
+class RedefinirSenha(MainBaseModel):
+    token: str
+    nova_senha: str
+
+    @field_validator("nova_senha", mode="after")
+    @classmethod
+    def validate_password_register(cls, value):
+        return validate_password(value)
