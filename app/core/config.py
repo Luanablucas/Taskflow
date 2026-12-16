@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     SMTP_HOST: str = "localhost"
     SMTP_PORT: int = 1025
     EMAIL_FROM: str = "nao-responda@taskflow.dev"
+    CORS_ORIGINS: list[str] = ["http://localhost:3000"]
 
 
     model_config = SettingsConfigDict(

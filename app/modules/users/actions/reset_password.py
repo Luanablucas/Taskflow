@@ -1,3 +1,4 @@
+import logging
 import hashlib
 from app.core.database import db
 from app.modules.users.models.user_db import User
@@ -5,6 +6,8 @@ from app.modules.users.models.password_reset import PasswordReset
 from datetime import datetime, timezone
 from fastapi import HTTPException
 from app.modules.users.services.passwords import hash_password
+
+logger = logging.getLogger(__name__)
 
 async def reset_password(dados):
     # Transforma o código recebido em hash
@@ -19,6 +22,7 @@ async def reset_password(dados):
     agora = datetime.now(timezone.utc)
 
     if reset is None or reset.usado_em is not None or reset.expira_em < agora:
+        logger.warning("Tentativa de reset com token inválido, usdo ou expirado")
         raise HTTPException(status_code=400, detail="Token inválido ou expirado")
 
     # Busca o usuário pelo ID
@@ -31,3 +35,4 @@ async def reset_password(dados):
     # Queima de código
     reset.usado_em = agora
     await db.save(reset)
+    logger.info("Senha redefinida: user_id=%s", user.id)
