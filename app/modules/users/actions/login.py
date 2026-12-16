@@ -1,3 +1,4 @@
+import logging
 from app.modules.users.models.user import Token, AuthMessage
 from app.modules.users.models.user_db import User
 from app.core.database import db
@@ -8,6 +9,8 @@ from fastapi.security import OAuth2PasswordRequestForm
 from app.utils.string import to_lower_case
 from datetime import timezone, datetime, timedelta
 from app.modules.users.services.bloqueio import MAX_TENTATIVAS, MINUTOS_BLOQUEIO, minutos_restantes
+
+logger = logging.getLogger(__name__)
 
 async def login(form: OAuth2PasswordRequestForm):
     user_db = await db.find_one(
@@ -30,10 +33,13 @@ async def login(form: OAuth2PasswordRequestForm):
     # Senha errada: soma a tentativa e na quinta, bloqueia
     if not verify_password(password=form.password, hash=user_db.password):
         user_db.tentativas_falhas += 1
-
+        logger.warning("Login falhou para user_id=%s (tentativa %d)", user_db.id, user_db.tentativas_falhas)
+    
         if user_db.tentativas_falhas >= MAX_TENTATIVAS:
             user_db.bloqueado_ate = agora + timedelta(minutes=MINUTOS_BLOQUEIO)
             user_db.tentativas_falhas = 0
+            logger.warning("Conta bloqueada por %d minutos: user_id=%s", MINUTOS_BLOQUEIO, user_db.id)
+                    
         await db.save(user_db)
         raise HTTPException(status_code=401, detail="Email ou senha inválido")
         

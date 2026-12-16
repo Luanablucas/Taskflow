@@ -1,4 +1,5 @@
 import pytest
+import logging
 from datetime import datetime, timedelta, timezone
 from app.core.database import db
 from app.modules.users.models.password_reset import PasswordReset
@@ -207,3 +208,20 @@ async def test_login_certo_zera_as_tentativas(client, headers_a):
     await errar_login(client, 4)
     response = await client.post("/users/login", data={"username": "teste@example.com", "password": "SenhaErrada1"})
     assert response.status_code == 401
+
+@pytest.mark.asyncio
+async def test_login_errado_nao_loga_a_senha(client, headers_a, caplog):
+    caplog.set_level(logging.INFO)
+    await client.post("/users/login", data={"username": "teste@example.com", "password": "SenhaErrada1"})
+
+    assert "Login falhou" in caplog.text
+    assert "SenhaErrada1" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_forgot_password_nao_loga_o_token(client, headers_a, drop_resets, emails_enviados, caplog):
+    caplog.set_level(logging.INFO)
+    token = await pedir_reset(client, emails_enviados)
+
+    assert "Reset de senha solicitado" in caplog.text
+    assert token not in caplog.text
