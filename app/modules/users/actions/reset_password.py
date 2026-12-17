@@ -1,5 +1,5 @@
 import logging
-import hashlib
+from app.modules.users.services.tokens import calcular_hash
 from app.core.database import db
 from app.modules.users.models.user_db import User
 from app.modules.users.models.password_reset import PasswordReset
@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 async def reset_password(dados):
     # Transforma o código recebido em hash
-    token_hash = hashlib.sha256(dados.token.encode("utf-8")).hexdigest()
+    token_hash = calcular_hash(dados.token)
     reset = await db.find_one(
         Model=PasswordReset,
         query=PasswordReset.token_hash == token_hash,

@@ -1,6 +1,5 @@
 import logging
-import secrets
-import hashlib
+from app.modules.users.services.tokens import gerar_token, calcular_hash
 from app.core.database import db
 from app.modules.users.models.user_db import User
 from app.modules.users.models.password_reset import PasswordReset
@@ -15,8 +14,7 @@ async def forgot_password(dados):
     if user_db is None:
         return
     
-    token_puro = secrets.token_urlsafe(32)
-    token_hash = hashlib.sha256(token_puro.encode('utf-8')).hexdigest()
+    token_puro, token_hash = gerar_token()
 
     reset = PasswordReset(
         user_id=str(user_db.id),
