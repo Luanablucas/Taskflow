@@ -12,3 +12,4 @@ class User(DbModel):
     _collection: ClassVar = "users"
     tentativas_falhas: int = 0 
     bloqueado_ate: datetime | None = None
+    email_verificado: bool = False

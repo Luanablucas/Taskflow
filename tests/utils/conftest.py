@@ -9,6 +9,7 @@ from app.core.database import db
 from app.modules.users.models.user_db import User
 from app.modules.tasks.models.task import Task
 from app.modules.users.models.password_reset import PasswordReset
+from app.modules.users.models.email_verification import EmailVerification
 
 @pytest_asyncio.fixture
 async def client():
@@ -16,12 +17,13 @@ async def client():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
 
-
 @pytest_asyncio.fixture
 async def drop_users():
     await db._db[User._collection].drop()
+    await db._db[EmailVerification._collection].drop()
     yield
     await db._db[User._collection].drop()
+    await db._db[EmailVerification._collection].drop()
 
 async def criar_usuario_e_logar(client, email: str, password: str):
     # Cria um usuário
@@ -73,5 +75,18 @@ def emails_enviados(monkeypatch):
     monkeypatch.setattr(
     "app.modules.users.actions.forgot_password.enviar_email",
     enviar_email_falso, 
+    )
+    return enviados
+
+@pytest.fixture(autouse=True)
+def emails_verificacao(monkeypatch):
+    enviados = []
+
+    def enviar_email_falso(para, assunto, corpo):
+        enviados.append({"para": para, "assunto": assunto, "corpo": corpo})
+
+    monkeypatch.setattr(
+        "app.modules.users.actions.create_user.enviar_email",
+        enviar_email_falso,
     )
     return enviados

@@ -225,3 +225,14 @@ async def test_forgot_password_nao_loga_o_token(client, headers_a, drop_resets, 
 
     assert "Reset de senha solicitado" in caplog.text
     assert token not in caplog.text
+
+@pytest.mark.asyncio
+async def test_cadastro_envia_email_de_verificacao(client, headers_a, emails_verificacao):
+    assert len(emails_verificacao) == 1
+    assert emails_verificacao[0]["para"] == "teste@example.com"
+
+
+@pytest.mark.asyncio
+async def test_usuario_novo_nao_esta_verificado(client, headers_a):
+    response = await client.get("/users/me", headers=headers_a)
+    assert response.json()["email_verificado"] is False
