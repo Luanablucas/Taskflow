@@ -70,3 +70,8 @@ class RedefinirSenha(MainBaseModel):
     @classmethod
     def validate_password_register(cls, value):
         return validate_password(value)
+
+class VerificarEmail(MainBaseModel):
+    token: str
+
+    

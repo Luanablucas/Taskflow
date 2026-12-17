@@ -22,7 +22,7 @@ async def reset_password(dados):
     agora = datetime.now(timezone.utc)
 
     if reset is None or reset.usado_em is not None or reset.expira_em < agora:
-        logger.warning("Tentativa de reset com token inválido, usdo ou expirado")
+        logger.warning("Tentativa de reset com token inválido, usado ou expirado")
         raise HTTPException(status_code=400, detail="Token inválido ou expirado")
 
     # Busca o usuário pelo ID
