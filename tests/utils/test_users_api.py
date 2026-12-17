@@ -3,6 +3,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from app.core.database import db
 from app.modules.users.models.password_reset import PasswordReset
+from app.modules.users.models.email_verification import EmailVerification
 
 @pytest.mark.asyncio #avisa ao pytest que esse teste é async.
 async def test_cadastro_valido_retorna_201(client, drop_users):
@@ -236,3 +237,52 @@ async def test_cadastro_envia_email_de_verificacao(client, headers_a, emails_ver
 async def test_usuario_novo_nao_esta_verificado(client, headers_a):
     response = await client.get("/users/me", headers=headers_a)
     assert response.json()["email_verificado"] is False
+
+def pegar_codigo_verificacao(emails_verificacao):
+    corpo = emails_verificacao[0]["corpo"]
+    return corpo.split(": ")[1].split("\n")[0]
+
+
+@pytest.mark.asyncio
+async def test_verificar_email_valido_retorna_204(client, headers_a, emails_verificacao):
+    token = pegar_codigo_verificacao(emails_verificacao)
+
+    response = await client.post("/users/verify-email", json={"token": token})
+    assert response.status_code == 204
+
+    me = await client.get("/users/me", headers=headers_a)
+    assert me.json()["email_verificado"] is True
+
+
+@pytest.mark.asyncio
+async def test_verificar_email_token_invalido_retorna_400(client, headers_a):
+    response = await client.post("/users/verify-email", json={"token": "codigo-inventado"})
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_verificar_email_token_usado_retorna_400(client, headers_a, emails_verificacao):
+    token = pegar_codigo_verificacao(emails_verificacao)
+    await client.post("/users/verify-email", json={"token": token})
+
+    response = await client.post("/users/verify-email", json={"token": token})
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_verificar_email_token_expirado_retorna_400(client, headers_a, emails_verificacao):
+    token = pegar_codigo_verificacao(emails_verificacao)
+
+    passado = datetime.now(timezone.utc) - timedelta(minutes=1)
+    await db._db[EmailVerification._collection].update_many({}, {"$set": {"expira_em": passado}})
+
+    response = await client.post("/users/verify-email", json={"token": token})
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_codigo_de_reset_nao_verifica_email(client, headers_a, drop_resets, emails_enviados):
+    token_reset = await pedir_reset(client, emails_enviados)
+
+    response = await client.post("/users/verify-email", json={"token": token_reset})
+    assert response.status_code == 400

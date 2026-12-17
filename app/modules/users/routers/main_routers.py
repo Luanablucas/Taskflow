@@ -1,9 +1,10 @@
 from fastapi import APIRouter, status, Depends
 from app.modules.users.actions.create_user import create_user
 from app.modules.users.actions.login import login
-from app.modules.users.models.user import SignUp,RegisterMessage, AuthMessage, UserResponse, PasswordChange, EsqueciSenha, RedefinirSenha
+from app.modules.users.models.user import SignUp,RegisterMessage, AuthMessage, UserResponse, PasswordChange, EsqueciSenha, RedefinirSenha, VerificarEmail
 from app.modules.users.services.auth import get_current_user
 from fastapi.security import OAuth2PasswordRequestForm
+from app.modules.users.actions.verify_email import verify_email
 from app.modules.users.actions.change_password import change_password
 from app.modules.users.actions.forgot_password import forgot_password
 from app.modules.users.actions.reset_password import reset_password
@@ -35,3 +36,6 @@ async def forgot_password_router(dados: EsqueciSenha):
 async def reset_password_router(dados: RedefinirSenha):
     return await reset_password(dados=dados)
 
+@router.post("/verify-email", name="Verificar E-mail", status_code=status.HTTP_204_NO_CONTENT)
+async def verify_email_router(dados: VerificarEmail):
+    return await verify_email(dados=dados)
