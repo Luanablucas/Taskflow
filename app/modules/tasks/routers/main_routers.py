@@ -9,6 +9,7 @@ from app.modules.tasks.actions.subtask_create import subtask_create
 from app.modules.tasks.actions.subtask_update import subtask_update
 from app.modules.tasks.actions.subtask_delete import subtask_delete
 from app.modules.tasks.actions.task_restore import task_restore
+from app.modules.tasks.actions.get_stats import get_stats
 from app.modules.tasks.models.task import TaskStatus, CriarTarefa, EditarTarefa, CriarSubtarefa, EditarSubtarefa, TaskPriority, TaskOrdenacao, TaskOrdem
 from pyodmongo import Id
 from app.modules.users.services.auth import get_current_user
@@ -33,6 +34,10 @@ async def show_task_router(
     por_pagina: int = Query(default=10, ge=1, le=100),
 ):
     return await get_tasks(user=user, status=status,atrasadas=atrasadas,busca=busca, prioridade=prioridade,ordenar=ordenar, ordem=ordem, tag=tag, pagina=pagina, por_pagina=por_pagina )
+
+@router.get("/stats", name="Estatísticas", status_code=status.HTTP_200_OK)
+async def stats_router(user = Depends(get_current_user)):
+    return await get_stats(user=user)
 
 @router.get("/{id}", name="Mostrar Tarefa", status_code=status.HTTP_200_OK)
 async def show_one_task_router(id: Id, user = Depends(get_current_user)):
@@ -65,5 +70,4 @@ async def delete_subtask_router(id: Id, sub_id: str, user = Depends(get_current_
 @router.post("/{id}/restore", name="Restaurar Tarefa", status_code=status.HTTP_200_OK)
 async def restore_task_router(id: Id, user = Depends(get_current_user)):
     return await task_restore(id=id, user=user)
-
 

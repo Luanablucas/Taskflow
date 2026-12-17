@@ -376,3 +376,67 @@ async def test_indice_composto_criado(client, headers_a, drop_tasks):
 
     indices = await db._db[Task._collection].index_information()
     assert "owner_status_termino" in indices
+
+@pytest.mark.asyncio
+async def test_stats_conta_por_status(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers_a)
+
+    response = await client.get("/tasks/stats", headers=headers_a)
+    assert response.status_code == 200
+    assert response.json()["por_status"] == {"nao iniciado": 2, "em andamento": 1, "finalizado": 0}
+
+@pytest.mark.asyncio
+async def test_stats_nao_conta_tarefas_de_outro_usuario(client, headers_a, headers_b, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/stats", headers=headers_b)
+    assert response.json()["por_status"] == {"nao iniciado": 0, "em andamento": 0, "finalizado": 0}
+
+@pytest.mark.asyncio
+async def test_stats_nao_conta_tarefas_apagadas(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    await client.delete(f"/tasks/{task_id}", headers=headers_a)
+
+    response = await client.get("/tasks/stats", headers=headers_a)
+    assert response.json()["por_status"] == {"nao iniciado": 1, "em andamento": 0, "finalizado": 0}
+
+@pytest.mark.asyncio
+async def test_stats_conta_por_prioridade_e_total(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_data["nivel_prioridade"] = "baixa"
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    response = await client.get("/tasks/stats", headers=headers_a)
+    assert response.json()["por_prioridade"] == {"baixa": 1, "media": 0, "alta": 2}
+    assert response.json()["total"] == 3
+
+
+@pytest.mark.asyncio
+async def test_stats_conta_atrasadas(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    task_id = response.json()["id"]
+    await client.post("/tasks/", json=task_data, headers=headers_a)
+
+    passado = datetime.now(timezone.utc) - timedelta(days=3)
+    await db._db[Task._collection].update_one(
+        {"_id": ObjectId(task_id)},
+        {"$set": {"data_inicio": passado, "data_termino": passado}},
+    )
+
+    response = await client.get("/tasks/stats", headers=headers_a)
+    assert response.json()["atrasadas"] == 1
