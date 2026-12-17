@@ -43,6 +43,7 @@ class UserResponse(MainBaseModel):
     name: str
     phone: str
     email: EmailStr
+    email_verificado: bool
 
 class PasswordChange(MainBaseModel):
     senha_atual: str
