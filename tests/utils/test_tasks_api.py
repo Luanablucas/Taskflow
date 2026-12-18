@@ -440,3 +440,17 @@ async def test_stats_conta_atrasadas(client, headers_a, drop_tasks):
 
     response = await client.get("/tasks/stats", headers=headers_a)
     assert response.json()["atrasadas"] == 1
+
+@pytest.mark.asyncio
+async def test_criar_tarefa_com_recorrencia(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Pagar conta de luz", "descricao": "Conta mensal", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "media", "recorrencia": "semanal"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    assert response.status_code == 201
+    assert response.json()["recorrencia"] == "semanal"
+
+
+@pytest.mark.asyncio
+async def test_recorrencia_invalida_retorna_422(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Pagar conta de luz", "descricao": "Conta mensal", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "media", "recorrencia": "anual"}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    assert response.status_code == 422
