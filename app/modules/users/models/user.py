@@ -75,4 +75,9 @@ class RedefinirSenha(MainBaseModel):
 class VerificarEmail(MainBaseModel):
     token: str
 
+class RenovarToken(MainBaseModel):
+    refresh_token: str
+
+
+
     

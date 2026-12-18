@@ -296,3 +296,46 @@ async def test_login_devolve_refresh_token_salvo_como_hash(client, headers_a):
 
     salvo = await db._db[RefreshToken._collection].find_one({"token_hash": calcular_hash(refresh_token)})
     assert salvo is not None
+
+async def pegar_refresh_token(client):
+    response = await client.post("/users/login", data={"username": "teste@example.com", "password": "SenhaForte1"})
+    return response.json()["refresh_token"]
+
+@pytest.mark.asyncio
+async def test_refresh_valido_devolve_tokens_novos(client, headers_a):
+    refresh_antigo = await pegar_refresh_token(client)
+
+    response = await client.post("/users/refresh", json={"refresh_token": refresh_antigo})
+    assert response.status_code == 200
+
+    novos = response.json()
+    assert novos["refresh_token"] != refresh_antigo
+
+    me = await client.get("/users/me", headers={"Authorization": f"Bearer {novos['access_token']}"})
+    assert me.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_refresh_token_invalido_retorna_401(client, headers_a):
+    response = await client.post("/users/refresh", json={"refresh_token": "token-inventado"})
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_refresh_token_reutilizado_retorna_401(client, headers_a):
+    refresh_token = await pegar_refresh_token(client)
+    await client.post("/users/refresh", json={"refresh_token": refresh_token})
+
+    response = await client.post("/users/refresh", json={"refresh_token": refresh_token})
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_refresh_token_expirado_retorna_401(client, headers_a):
+    refresh_token = await pegar_refresh_token(client)
+
+    passado = datetime.now(timezone.utc) - timedelta(minutes=1)
+    await db._db[RefreshToken._collection].update_many({}, {"$set": {"expira_em": passado}})
+
+    response = await client.post("/users/refresh", json={"refresh_token": refresh_token})
+    assert response.status_code == 401
