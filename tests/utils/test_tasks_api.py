@@ -424,7 +424,6 @@ async def test_stats_conta_por_prioridade_e_total(client, headers_a, drop_tasks)
     assert response.json()["por_prioridade"] == {"baixa": 1, "media": 0, "alta": 2}
     assert response.json()["total"] == 3
 
-
 @pytest.mark.asyncio
 async def test_stats_conta_atrasadas(client, headers_a, drop_tasks):
     task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta"}
@@ -447,7 +446,6 @@ async def test_criar_tarefa_com_recorrencia(client, headers_a, drop_tasks):
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     assert response.status_code == 201
     assert response.json()["recorrencia"] == "semanal"
-
 
 @pytest.mark.asyncio
 async def test_recorrencia_invalida_retorna_422(client, headers_a, drop_tasks):
