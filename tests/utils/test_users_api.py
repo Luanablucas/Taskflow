@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 from app.core.database import db
 from app.modules.users.models.password_reset import PasswordReset
 from app.modules.users.models.email_verification import EmailVerification
+from app.modules.users.models.refresh_token import RefreshToken
+from app.modules.users.services.tokens import calcular_hash
 
 @pytest.mark.asyncio #avisa ao pytest que esse teste é async.
 async def test_cadastro_valido_retorna_201(client, drop_users):
@@ -286,3 +288,11 @@ async def test_codigo_de_reset_nao_verifica_email(client, headers_a, drop_resets
 
     response = await client.post("/users/verify-email", json={"token": token_reset})
     assert response.status_code == 400
+
+@pytest.mark.asyncio
+async def test_login_devolve_refresh_token_salvo_como_hash(client, headers_a):
+    response = await client.post("/users/login", data={"username": "teste@example.com", "password": "SenhaForte1"})
+    refresh_token = response.json()["refresh_token"]
+
+    salvo = await db._db[RefreshToken._collection].find_one({"token_hash": calcular_hash(refresh_token)})
+    assert salvo is not None

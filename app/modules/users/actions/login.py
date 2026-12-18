@@ -9,6 +9,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from app.utils.string import to_lower_case
 from datetime import timezone, datetime, timedelta
 from app.modules.users.services.bloqueio import MAX_TENTATIVAS, MINUTOS_BLOQUEIO, minutos_restantes
+from app.modules.users.services.auth import create_access_token, criar_refresh_token
 
 logger = logging.getLogger(__name__)
 
@@ -48,5 +49,8 @@ async def login(form: OAuth2PasswordRequestForm):
     user_db.bloqueado_ate = None
     await db.save(user_db)
     token_data = Token(sub=str(user_db.id))
-    return AuthMessage(access_token=create_access_token(token_data=token_data.model_dump()))
-
+    return AuthMessage(
+        access_token=create_access_token(token_data=token_data.model_dump()),
+        refresh_token=await criar_refresh_token(str(user_db.id)),
+    )
+    

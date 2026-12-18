@@ -38,6 +38,7 @@ class Token(MainBaseModel):
 class AuthMessage(MainBaseModel):
     access_token: str
     token_type: str = "bearer"
+    refresh_token: str
 
 class UserResponse(MainBaseModel):
     name: str
