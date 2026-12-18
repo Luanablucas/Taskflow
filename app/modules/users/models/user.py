@@ -78,6 +78,9 @@ class VerificarEmail(MainBaseModel):
 class RenovarToken(MainBaseModel):
     refresh_token: str
 
+class EncerrarSessao(MainBaseModel):
+    refresh_token: str
+
 
 
     

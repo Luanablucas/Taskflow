@@ -339,3 +339,39 @@ async def test_refresh_token_expirado_retorna_401(client, headers_a):
 
     response = await client.post("/users/refresh", json={"refresh_token": refresh_token})
     assert response.status_code == 401
+
+@pytest.mark.asyncio
+async def test_logout_retorna_204_e_bloqueia_o_refresh(client, headers_a):
+    refresh_token = await pegar_refresh_token(client)
+
+    response = await client.post("/users/logout", json={"refresh_token": refresh_token})
+    assert response.status_code == 204
+
+    response = await client.post("/users/refresh", json={"refresh_token": refresh_token})
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_logout_repetido_retorna_204(client, headers_a):
+    refresh_token = await pegar_refresh_token(client)
+    await client.post("/users/logout", json={"refresh_token": refresh_token})
+
+    response = await client.post("/users/logout", json={"refresh_token": refresh_token})
+    assert response.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_logout_com_token_inventado_retorna_204(client, headers_a):
+    response = await client.post("/users/logout", json={"refresh_token": "token-inventado"})
+    assert response.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_logout_encerra_so_a_propria_sessao(client, headers_a):
+    sessao_celular = await pegar_refresh_token(client)
+    sessao_computador = await pegar_refresh_token(client)
+
+    await client.post("/users/logout", json={"refresh_token": sessao_celular})
+
+    response = await client.post("/users/refresh", json={"refresh_token": sessao_computador})
+    assert response.status_code == 200

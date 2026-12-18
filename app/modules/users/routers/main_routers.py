@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status, Depends
 from app.modules.users.actions.create_user import create_user
 from app.modules.users.actions.login import login
-from app.modules.users.models.user import SignUp,RegisterMessage, AuthMessage, UserResponse, PasswordChange, EsqueciSenha, RedefinirSenha, VerificarEmail, RenovarToken
+from app.modules.users.models.user import SignUp,RegisterMessage, AuthMessage, UserResponse, PasswordChange, EsqueciSenha, RedefinirSenha, VerificarEmail, RenovarToken, EncerrarSessao
 from app.modules.users.services.auth import get_current_user
 from fastapi.security import OAuth2PasswordRequestForm
 from app.modules.users.actions.verify_email import verify_email
@@ -9,6 +9,7 @@ from app.modules.users.actions.change_password import change_password
 from app.modules.users.actions.forgot_password import forgot_password
 from app.modules.users.actions.reset_password import reset_password
 from app.modules.users.actions.renovar_token import renovar_token
+from app.modules.users.actions.logout import logout
 
 router = APIRouter() 
 
@@ -44,3 +45,7 @@ async def verify_email_router(dados: VerificarEmail):
 @router.post("/refresh", name="Refresh Token", status_code=status.HTTP_200_OK, response_model=AuthMessage)
 async def refresh_router(dados: RenovarToken):
     return await renovar_token(dados=dados)
+
+@router.post("/logout", name="Logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout_router(dados: EncerrarSessao):
+    return await logout(dados=dados)
