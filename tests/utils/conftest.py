@@ -10,6 +10,7 @@ from app.modules.users.models.user_db import User
 from app.modules.tasks.models.task import Task
 from app.modules.users.models.password_reset import PasswordReset
 from app.modules.users.models.email_verification import EmailVerification
+from app.modules.users.models.refresh_token import RefreshToken
 
 @pytest_asyncio.fixture
 async def client():
@@ -21,9 +22,11 @@ async def client():
 async def drop_users():
     await db._db[User._collection].drop()
     await db._db[EmailVerification._collection].drop()
+    await db._db[RefreshToken._collection].drop()
     yield
     await db._db[User._collection].drop()
     await db._db[EmailVerification._collection].drop()
+    await db._db[RefreshToken._collection].drop()
 
 async def criar_usuario_e_logar(client, email: str, password: str):
     # Cria um usuário

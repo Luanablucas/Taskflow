@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 from app.core.database import db
 from app.modules.users.models.password_reset import PasswordReset
 from app.modules.users.models.email_verification import EmailVerification
+from app.modules.users.models.refresh_token import RefreshToken
+from app.modules.users.services.tokens import calcular_hash
 
 @pytest.mark.asyncio #avisa ao pytest que esse teste é async.
 async def test_cadastro_valido_retorna_201(client, drop_users):
@@ -286,3 +288,90 @@ async def test_codigo_de_reset_nao_verifica_email(client, headers_a, drop_resets
 
     response = await client.post("/users/verify-email", json={"token": token_reset})
     assert response.status_code == 400
+
+@pytest.mark.asyncio
+async def test_login_devolve_refresh_token_salvo_como_hash(client, headers_a):
+    response = await client.post("/users/login", data={"username": "teste@example.com", "password": "SenhaForte1"})
+    refresh_token = response.json()["refresh_token"]
+
+    salvo = await db._db[RefreshToken._collection].find_one({"token_hash": calcular_hash(refresh_token)})
+    assert salvo is not None
+
+async def pegar_refresh_token(client):
+    response = await client.post("/users/login", data={"username": "teste@example.com", "password": "SenhaForte1"})
+    return response.json()["refresh_token"]
+
+@pytest.mark.asyncio
+async def test_refresh_valido_devolve_tokens_novos(client, headers_a):
+    refresh_antigo = await pegar_refresh_token(client)
+
+    response = await client.post("/users/refresh", json={"refresh_token": refresh_antigo})
+    assert response.status_code == 200
+
+    novos = response.json()
+    assert novos["refresh_token"] != refresh_antigo
+
+    me = await client.get("/users/me", headers={"Authorization": f"Bearer {novos['access_token']}"})
+    assert me.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_refresh_token_invalido_retorna_401(client, headers_a):
+    response = await client.post("/users/refresh", json={"refresh_token": "token-inventado"})
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_refresh_token_reutilizado_retorna_401(client, headers_a):
+    refresh_token = await pegar_refresh_token(client)
+    await client.post("/users/refresh", json={"refresh_token": refresh_token})
+
+    response = await client.post("/users/refresh", json={"refresh_token": refresh_token})
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_refresh_token_expirado_retorna_401(client, headers_a):
+    refresh_token = await pegar_refresh_token(client)
+
+    passado = datetime.now(timezone.utc) - timedelta(minutes=1)
+    await db._db[RefreshToken._collection].update_many({}, {"$set": {"expira_em": passado}})
+
+    response = await client.post("/users/refresh", json={"refresh_token": refresh_token})
+    assert response.status_code == 401
+
+@pytest.mark.asyncio
+async def test_logout_retorna_204_e_bloqueia_o_refresh(client, headers_a):
+    refresh_token = await pegar_refresh_token(client)
+
+    response = await client.post("/users/logout", json={"refresh_token": refresh_token})
+    assert response.status_code == 204
+
+    response = await client.post("/users/refresh", json={"refresh_token": refresh_token})
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_logout_repetido_retorna_204(client, headers_a):
+    refresh_token = await pegar_refresh_token(client)
+    await client.post("/users/logout", json={"refresh_token": refresh_token})
+
+    response = await client.post("/users/logout", json={"refresh_token": refresh_token})
+    assert response.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_logout_com_token_inventado_retorna_204(client, headers_a):
+    response = await client.post("/users/logout", json={"refresh_token": "token-inventado"})
+    assert response.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_logout_encerra_so_a_propria_sessao(client, headers_a):
+    sessao_celular = await pegar_refresh_token(client)
+    sessao_computador = await pegar_refresh_token(client)
+
+    await client.post("/users/logout", json={"refresh_token": sessao_celular})
+
+    response = await client.post("/users/refresh", json={"refresh_token": sessao_computador})
+    assert response.status_code == 200

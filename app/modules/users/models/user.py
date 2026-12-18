@@ -38,6 +38,7 @@ class Token(MainBaseModel):
 class AuthMessage(MainBaseModel):
     access_token: str
     token_type: str = "bearer"
+    refresh_token: str
 
 class UserResponse(MainBaseModel):
     name: str
@@ -73,5 +74,13 @@ class RedefinirSenha(MainBaseModel):
 
 class VerificarEmail(MainBaseModel):
     token: str
+
+class RenovarToken(MainBaseModel):
+    refresh_token: str
+
+class EncerrarSessao(MainBaseModel):
+    refresh_token: str
+
+
 
     
