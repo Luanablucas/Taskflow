@@ -22,7 +22,7 @@ def test_proxima_ocorrencia_avanca_as_datas():
     assert proxima.data_inicio == datetime(2027, 3, 8, 9, tzinfo=timezone.utc)
     assert proxima.data_termino == datetime(2027, 3, 8, 10, tzinfo=timezone.utc)
 
-def text_proxima_ocorrencia_copia_os_dados_e_recomeca():
+def test_proxima_ocorrencia_copia_os_dados_e_recomeca():
     proxima = montar_proxima_ocorrencia(criar_tarefa_semanal())
     assert proxima.titulo == "Reunião de equipe"
     assert proxima.recorrencia == "semanal"
