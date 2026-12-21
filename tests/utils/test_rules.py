@@ -1,8 +1,9 @@
 from app.modules.tasks.services.rules import pode_mudar, pode_finalizar
-from app.modules.tasks.models.task import Subtarefa
+from app.modules.tasks.models.task import Subtarefa, Compartilhamento
 from datetime import datetime, timezone
 from app.modules.tasks.services.rules import esta_atrasada 
 from app.modules.tasks.services.rules import proxima_data
+from app.modules.tasks.services.rules import nivel_de_acesso, tem_acesso
 
 AGORA = datetime(2026, 6, 15, tzinfo=timezone.utc)
 ONTEM = datetime(2026, 6, 14, tzinfo=timezone.utc)
@@ -68,3 +69,30 @@ def test_proxima_data_mensal():
 def test_proxima_data_mensal_no_fim_do_mes():
     data = datetime(2027, 1, 31, tzinfo=timezone.utc)
     assert proxima_data(data, "mensal") == datetime(2027, 2, 28, tzinfo=timezone.utc)
+
+COMPARTILHAMENTOS = [
+    Compartilhamento(user_id="maria", permissao="edicao"),
+    Compartilhamento(user_id="joao", permissao="leitura"),
+]
+
+def test_dono_tem_acesso_de_dono():
+    assert nivel_de_acesso("ana", COMPARTILHAMENTOS, "ana") == "dono"
+
+def test_compartilhamento_tem_a_permissao_da_lista():
+    assert nivel_de_acesso("ana", COMPARTILHAMENTOS, "maria") == "edicao"
+    assert nivel_de_acesso("ana", COMPARTILHAMENTOS, "joao") == "leitura"
+
+def test_estranho_nao_tem_acesso():
+    assert nivel_de_acesso("ana", COMPARTILHAMENTOS, "pedro") is None
+
+
+def test_edicao_pode_ler():
+    assert tem_acesso("edicao", "leitura") is True
+
+
+def test_leitura_nao_pode_editar():
+    assert tem_acesso("leitura", "edicao") is False
+
+
+def test_edicao_nao_pode_o_que_so_o_dono_pode():
+    assert tem_acesso("edicao", "dono") is False
