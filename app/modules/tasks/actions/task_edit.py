@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from app.modules.users.models.user_db import User
 from app.modules.tasks.services.rules import pode_mudar, pode_finalizar
 from app.modules.tasks.services.find_tasks import buscar_tarefa_do_dono
+from app.modules.tasks.services.recorrencia import montar_proxima_ocorrencia
 from datetime import datetime, timezone
 
 async def task_edit(status: TaskStatus, id: str, user: User): #editar o status de uma tarefa puxando o id dela
@@ -16,6 +17,15 @@ async def task_edit(status: TaskStatus, id: str, user: User): #editar o status d
         tarefa.concluida_em = datetime.now(timezone.utc)
     else:
         tarefa.concluida_em = None
+
+
+    # proxima = montar_proxima_ocorrencia(tarefa): a função do T3. Ela monta a tarefa nova na memória, com as datas avançadas.
+    # tarefa.proxima_ocorrencia_id = str(proxima.id): carimba a tarefa original com o id da nova. O str(...) converte o id do pyodmongo para texto comum, que é o tipo do campo.
     tarefa.status = status
+    if status == "finalizado" and tarefa.recorrencia is not None and tarefa.proxima_ocorrencia_id is None:
+        proxima = montar_proxima_ocorrencia(tarefa)
+        await db.save(proxima)
+        tarefa.proxima_ocorrencia_id = str(proxima.id)
+
     await db.save(tarefa)
     return tarefa
