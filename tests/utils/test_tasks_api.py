@@ -452,3 +452,47 @@ async def test_recorrencia_invalida_retorna_422(client, headers_a, drop_tasks):
     task_data = {"titulo": "Pagar conta de luz", "descricao": "Conta mensal", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "media", "recorrencia": "anual"}
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     assert response.status_code == 422
+
+async def finalizar_tarefa(client, task_id, headers):
+    await client.patch(f"/tasks/{task_id}/status", params={"status": "em andamento"}, headers=headers)
+    return await client.patch(f"/tasks/{task_id}/status", params={"status": "finalizado"}, headers=headers)
+
+
+@pytest.mark.asyncio
+async def test_finalizar_tarefa_recorrente_gera_a_proxima(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Reunião de equipe", "descricao": "Semanal", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "media", "recorrencia": "semanal"}
+    original = (await client.post("/tasks/", json=task_data, headers=headers_a)).json()
+
+    response = await finalizar_tarefa(client, original["id"], headers_a)
+    proxima_id = response.json()["proxima_ocorrencia_id"]
+    assert proxima_id is not None
+
+    proxima = (await client.get(f"/tasks/{proxima_id}", headers=headers_a)).json()
+    assert proxima["status"] == "nao iniciado"
+    assert proxima["recorrencia"] == "semanal"
+    termino_original = datetime.fromisoformat(response.json()["data_termino"])
+    assert datetime.fromisoformat(proxima["data_termino"]) == termino_original + timedelta(days=7)
+
+
+@pytest.mark.asyncio
+async def test_finalizar_tarefa_comum_nao_gera_proxima(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa comum", "descricao": "Sem recorrência", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "media"}
+    original = (await client.post("/tasks/", json=task_data, headers=headers_a)).json()
+
+    response = await finalizar_tarefa(client, original["id"], headers_a)
+    assert response.json()["proxima_ocorrencia_id"] is None
+
+    tarefas = (await client.get("/tasks/", headers=headers_a)).json()["docs"]
+    assert len(tarefas) == 1
+
+
+@pytest.mark.asyncio
+async def test_finalizar_de_novo_nao_duplica_a_proxima(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Reunião de equipe", "descricao": "Semanal", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "media", "recorrencia": "semanal"}
+    original = (await client.post("/tasks/", json=task_data, headers=headers_a)).json()
+
+    await finalizar_tarefa(client, original["id"], headers_a)
+    await finalizar_tarefa(client, original["id"], headers_a)
+
+    tarefas = (await client.get("/tasks/", headers=headers_a)).json()["docs"]
+    assert len(tarefas) == 2
