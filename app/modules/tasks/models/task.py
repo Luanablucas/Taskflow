@@ -62,6 +62,7 @@ class Task(DbModel, CriarTarefa): #Herda de entrada e da lib de banco.
     concluida_em: datetime | None = None #O campo começa vazio
     subtarefas: list[Subtarefa] = []
     deletado_em: datetime | None = None
+    proxima_ocorrencia_id: str | None = None
 
     @computed_field
     @property
@@ -76,7 +77,7 @@ class EditarTarefa(MainBaseModel):
     data_termino: datetime | None = None
     tags: list[str] | None = Field(default=None, max_length=5)
     recorrencia: TaskRecorrencia | None = None
-    
+
     #Todos none, pois são todos opcionais
 
     @field_validator("data_inicio", "data_termino", mode="after")
