@@ -3,12 +3,12 @@ from app.modules.tasks.models.task import Task, TaskStatus
 from fastapi import HTTPException
 from app.modules.users.models.user_db import User
 from app.modules.tasks.services.rules import pode_mudar, pode_finalizar
-from app.modules.tasks.services.find_tasks import buscar_tarefa_do_dono
+from app.modules.tasks.services.find_tasks import buscar_tarefa_com_acesso
 from app.modules.tasks.services.recorrencia import montar_proxima_ocorrencia
 from datetime import datetime, timezone
 
 async def task_edit(status: TaskStatus, id: str, user: User): #editar o status de uma tarefa puxando o id dela
-    tarefa = await buscar_tarefa_do_dono(id, user)
+    tarefa = await buscar_tarefa_com_acesso(id, user, "edicao")
     if not pode_mudar(tarefa.status, status):
         raise HTTPException(status_code=409, detail=f"Não é possível mudar de {tarefa.status} para {status}")
     if status == "finalizado" and not pode_finalizar(tarefa.subtarefas):
