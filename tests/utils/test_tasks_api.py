@@ -651,3 +651,43 @@ async def test_descompartilhada_perde_o_acesso(client, headers_a, headers_b, dro
 
     response = await client.get(f"/tasks/{tarefa['id']}", headers=headers_b)
     assert response.status_code == 404
+
+@pytest.mark.asyncio
+async def test_compartilhada_aparece_para_a_convidada(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "leitura")
+
+    response = await client.get("/tasks/compartilhadas", headers=headers_b)
+    assert response.status_code == 200
+    docs = response.json()["docs"]
+    assert len(docs) == 1
+    assert docs[0]["id"] == tarefa["id"]
+
+
+@pytest.mark.asyncio
+async def test_dona_nao_ve_a_propria_tarefa_nas_compartilhadas(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "leitura")
+
+    response = await client.get("/tasks/compartilhadas", headers=headers_a)
+    assert response.json()["docs"] == []
+
+
+@pytest.mark.asyncio
+async def test_compartilhada_nao_aparece_na_lista_principal_da_convidada(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "leitura")
+
+    response = await client.get("/tasks/", headers=headers_b)
+    assert response.json()["docs"] == []
+
+
+@pytest.mark.asyncio
+async def test_tarefa_apagada_some_das_compartilhadas(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "leitura")
+
+    await client.delete(f"/tasks/{tarefa['id']}", headers=headers_a)
+
+    response = await client.get("/tasks/compartilhadas", headers=headers_b)
+    assert response.json()["docs"] == []

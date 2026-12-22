@@ -13,6 +13,7 @@ from app.modules.tasks.actions.get_stats import get_stats
 from app.modules.tasks.models.task import TaskStatus, CriarTarefa, EditarTarefa, CriarSubtarefa, EditarSubtarefa, TaskPriority, TaskOrdenacao, TaskOrdem, CompartilharTarefa
 from app.modules.tasks.actions.task_share import task_share
 from app.modules.tasks.actions.task_unshare import task_unshare
+from app.modules.tasks.actions.get_shared_tasks import get_shared_tasks
 from pyodmongo import Id
 from app.modules.users.services.auth import get_current_user
 
@@ -40,6 +41,14 @@ async def show_task_router(
 @router.get("/stats", name="Estatísticas", status_code=status.HTTP_200_OK)
 async def stats_router(user = Depends(get_current_user)):
     return await get_stats(user=user)
+
+@router.get("/compartilhadas", name="Tarefas compartilhadas comigo", status_code=status.HTTP_200_OK)
+async def shared_tasks_router(
+    user = Depends(get_current_user),
+    pagina: int = Query(default=1, ge=1),
+    por_pagina: int = Query(default=10, ge=1, le=100),
+):
+    return await get_shared_tasks(user=user, pagina=pagina, por_pagina=por_pagina)
 
 @router.get("/{id}", name="Mostrar Tarefa", status_code=status.HTTP_200_OK)
 async def show_one_task_router(id: Id, user = Depends(get_current_user)):
