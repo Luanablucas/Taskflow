@@ -1,9 +1,10 @@
 from pyodmongo import DbModel, MainBaseModel, Field
 from pymongo import IndexModel, ASCENDING, TEXT
-from pydantic import model_validator, field_validator, computed_field
+from pydantic import model_validator, field_validator, computed_field, EmailStr
 from datetime import datetime, timezone
 from typing import Literal, ClassVar
 from app.modules.tasks.services.normalize import tags_em_minusculas, garantir_utc
+from app.utils.string import to_lower_case
 from app.modules.tasks.services.rules import esta_atrasada
 from bson import ObjectId
 
@@ -12,6 +13,7 @@ TaskPriority = Literal["baixa", "media", "alta"]
 TaskOrdenacao = Literal["data_termino", "data_inicio", "titulo"]
 TaskOrdem = Literal["asc", "desc"]
 TaskRecorrencia = Literal["diaria", "semanal", "mensal"]
+TaskPermissao = Literal["leitura", "edicao"]
 
 class CriarTarefa(MainBaseModel):
     titulo: str = Field(max_length=120, min_length=3)
@@ -45,6 +47,23 @@ class Subtarefa(MainBaseModel):
     titulo: str = Field(min_length=1, max_length=120)
     concluida: bool = False 
 
+#user_id: com quem a tarefa foi compartilhada.
+#permissao: o que essa pessoa pode fazer.
+class Compartilhamento(MainBaseModel):
+    user_id: str
+    permissao: TaskPermissao
+
+class CompartilharTarefa(MainBaseModel):
+    email: EmailStr
+    permissao: TaskPermissao
+
+    @field_validator("email", mode="after")
+    @classmethod
+    def email_minusculo(cls, value):
+        return to_lower_case(value)
+
+    #Por que email, e não user_id? Quem compartilha sabe o e-mail da colega, mas não o id interno dela no banco. A rota vai converter o e-mail em id (no C3). Na lista, porém, guardamos o id: se a pessoa um dia trocar de e-mail, o compartilhamento continua valendo.
+    
 class CriarSubtarefa(MainBaseModel):
     titulo: str = Field(min_length=1, max_length=120)
 
@@ -63,6 +82,8 @@ class Task(DbModel, CriarTarefa): #Herda de entrada e da lib de banco.
     subtarefas: list[Subtarefa] = []
     deletado_em: datetime | None = None
     proxima_ocorrencia_id: str | None = None
+    compartilhamentos: list[Compartilhamento] = []
+    #Começa vazia: uma tarefa nova não é compartilhada com ninguém. As tarefas antigas do banco também ficam com a lista vazia, pelo valor padrão.
 
     @computed_field
     @property
@@ -93,6 +114,8 @@ class EditarTarefa(MainBaseModel):
 class EditarSubtarefa(MainBaseModel):
     titulo: str | None = Field(default=None, min_length=1, max_length=120)
     concluida: bool | None = None
+
+
 
 
 
