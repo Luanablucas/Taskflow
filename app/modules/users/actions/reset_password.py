@@ -9,6 +9,7 @@ from app.modules.users.services.passwords import hash_password
 
 logger = logging.getLogger(__name__)
 
+# Redefinir a senha com o código recebido por e-mail no forgot-password.
 async def reset_password(dados):
     # Transforma o código recebido em hash
     token_hash = calcular_hash(dados.token)
@@ -21,6 +22,8 @@ async def reset_password(dados):
     # A hora é guardada numa variável porque ela é usada duas vezes: para conferir a validade e para preencher o usado_em. Assim, as duas usam exatamente o mesmo instante.
     agora = datetime.now(timezone.utc)
 
+    # Recusa código inexistente, já usado ou vencido. O TTL do Mongo apaga os vencidos com atraso de até ~60s,
+    # por isso a data também é conferida aqui.
     if reset is None or reset.usado_em is not None or reset.expira_em < agora:
         logger.warning("Tentativa de reset com token inválido, usado ou expirado")
         raise HTTPException(status_code=400, detail="Token inválido ou expirado")
@@ -35,4 +38,5 @@ async def reset_password(dados):
     # Queima de código
     reset.usado_em = agora
     await db.save(reset)
+    # Obs: os refresh tokens antigos do usuário continuam valendo depois do reset (as sessões abertas não são encerradas).
     logger.info("Senha redefinida: user_id=%s", user.id)

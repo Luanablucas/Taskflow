@@ -8,6 +8,12 @@ import math
 logger = logging.getLogger(__name__)
 
 
+# Rate limit por IP com janela fixa, guardado no Mongo (coleção rate_limits).
+# limitar(...) é uma 'fábrica': recebe a configuração (nome da rota, máximo de pedidos, tamanho da janela em segundos)
+# e devolve a função verificar, que é a dependência que o FastAPI roda antes da rota. A função de dentro 'lembra'
+# dos valores de fora (closure), então cada rota usa a sua própria configuração.
+# No router ela entra em dependencies=[Depends(...)] porque a rota não precisa de nenhum valor de volta:
+# a dependência só barra com 429 ou deixa passar.
 def limitar(nome: str, maximo: int, segundos: int):
     async def verificar(request: Request):
         #O Request do FastAPI traz os dados da conexão, incluindo o IP de quem pediu (request.client.host).
@@ -63,6 +69,9 @@ def limitar(nome: str, maximo: int, segundos: int):
         #O pedido foi aceito, então ele conta. Isso só acontece depois da checagem: 
         #Um pedido recusado com 429 não soma ao contador
         registro.contador += 1
+        # Limitações conhecidas: ler, somar e salvar são passos separados (não é atômico), então pedidos ao mesmo tempo
+        # podem ler o mesmo contador e passar um pouco do limite. E atrás de um proxy (nginx, load balancer) o
+        # request.client.host seria o IP do proxy, e todo mundo dividiria o mesmo contador.
         await db.save(registro)
 
     return verificar

@@ -1,8 +1,10 @@
 import math
 
+# Regras do bloqueio de login por senha errada (usadas em actions/login.py): 5 erros seguidos bloqueiam a conta por 15 minutos.
 MAX_TENTATIVAS = 5
 MINUTOS_BLOQUEIO = 15
 
+# Calcula quantos minutos faltam para o desbloqueio, para a mensagem do 423.
 def minutos_restantes(bloqueado_ate, agora):
     segundos = (bloqueado_ate - agora).total_seconds()
     return math.ceil(segundos / 60)
