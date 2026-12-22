@@ -68,8 +68,3 @@ async def refresh_router(dados: RenovarToken):
 async def logout_router(dados: EncerrarSessao):
     return await logout(dados=dados)
 
-# Atenção: esta rota /login está repetida (a primeira fica lá em cima). O FastAPI usa a primeira rota que combina,
-# então esta nunca é chamada e o limite que vale é o de 20 por minuto.
-@router.post("/login", name="Login", status_code=status.HTTP_200_OK, response_model=AuthMessage, dependencies=[Depends(limitar("login", maximo=10, segundos=60))])
-async def login_router(form: OAuth2PasswordRequestForm = Depends()):
-    return await login(form=form)

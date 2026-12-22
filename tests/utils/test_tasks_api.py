@@ -115,13 +115,21 @@ async def test_titulo_curto_retorna_422(client, headers_a, drop_tasks):
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     assert response.status_code == 422
 
-# Tags demais (o model aceita no máximo 5): 422. Atenção: este teste manda 7 tags E título "ab" (curto),
-# então o 422 pode vir de qualquer um dos dois. Para provar só a regra das tags, o título precisaria ser válido.
+# Limite de tags: o model aceita no máximo 5 (max_length=5).
+# O título é válido de propósito: assim, o único motivo possível para o 422 é a quantidade de tags.
 @pytest.mark.asyncio
-async def test_maximo_seis_tags(client, headers_a, drop_tasks):
-    task_data = {"titulo": "ab", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho", "estudo", "livros", "casa", "contas", "amigos", "familia"]}
+async def test_maximo_cinco_tags(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho", "estudo", "livros", "casa", "contas", "amigos", "familia"]}
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "tags"]
+
+# O outro lado da fronteira: exatamente 5 tags é permitido.
+@pytest.mark.asyncio
+async def test_cinco_tags_retorna_201(client, headers_a, drop_tasks):
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho", "estudo", "livros", "casa", "contas"]}
+    response = await client.post("/tasks/", json=task_data, headers=headers_a)
+    assert response.status_code == 201
 
 # Tag em maiúscula é aceita (201): o model converte as tags para minúsculas em vez de recusar.
 @pytest.mark.asyncio
@@ -806,3 +814,8 @@ async def test_tarefa_apagada_some_das_compartilhadas(client, headers_a, headers
 
     response = await client.get("/tasks/compartilhadas", headers=headers_b)
     assert response.json()["docs"] == []
+
+@pytest.mark.asyncio
+async def test_editar_com_id_invalido_retorna_422(client, headers_a, drop_tasks):
+    response = await client.patch("/tasks/abc", json={"titulo": "Novo"}, headers=headers_a)
+    assert response.status_code == 422
