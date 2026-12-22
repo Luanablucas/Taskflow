@@ -496,3 +496,91 @@ async def test_finalizar_de_novo_nao_duplica_a_proxima(client, headers_a, drop_t
 
     tarefas = (await client.get("/tasks/", headers=headers_a)).json()["docs"]
     assert len(tarefas) == 2
+
+EMAIL_A = "teste@example.com"
+EMAIL_B = "teste2@example.com"
+
+
+async def criar_tarefa(client, headers):
+    task_data = {"titulo": "Planejar viagem", "descricao": "Roteiro de férias", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "media"}
+    return (await client.post("/tasks/", json=task_data, headers=headers)).json()
+
+
+async def compartilhar(client, task_id, headers, email, permissao):
+    return await client.post(f"/tasks/{task_id}/compartilhamentos", json={"email": email, "permissao": permissao}, headers=headers)
+
+
+@pytest.mark.asyncio
+async def test_dono_compartilha_tarefa(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+
+    response = await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "leitura")
+    assert response.status_code == 200
+    compartilhamentos = response.json()["compartilhamentos"]
+    assert len(compartilhamentos) == 1
+    assert compartilhamentos[0]["permissao"] == "leitura"
+
+
+@pytest.mark.asyncio
+async def test_compartilhar_de_novo_atualiza_sem_duplicar(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "leitura")
+
+    response = await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "edicao")
+    compartilhamentos = response.json()["compartilhamentos"]
+    assert len(compartilhamentos) == 1
+    assert compartilhamentos[0]["permissao"] == "edicao"
+
+
+@pytest.mark.asyncio
+async def test_compartilhar_consigo_mesma_retorna_400(client, headers_a, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+
+    response = await compartilhar(client, tarefa["id"], headers_a, EMAIL_A, "leitura")
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_compartilhar_com_email_inexistente_retorna_404(client, headers_a, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+
+    response = await compartilhar(client, tarefa["id"], headers_a, "ninguem@example.com", "leitura")
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_quem_edita_nao_pode_compartilhar(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "edicao")
+
+    response = await compartilhar(client, tarefa["id"], headers_b, EMAIL_A, "leitura")
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_estranho_nao_pode_compartilhar(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+
+    response = await compartilhar(client, tarefa["id"], headers_b, EMAIL_A, "leitura")
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_dono_descompartilha_tarefa(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    response = await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "leitura")
+    id_b = response.json()["compartilhamentos"][0]["user_id"]
+
+    response = await client.delete(f"/tasks/{tarefa['id']}/compartilhamentos/{id_b}", headers=headers_a)
+    assert response.status_code == 204
+
+    tarefa_depois = (await client.get(f"/tasks/{tarefa['id']}", headers=headers_a)).json()
+    assert tarefa_depois["compartilhamentos"] == []
+
+
+@pytest.mark.asyncio
+async def test_nao_pode_remover_a_dona(client, headers_a, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+
+    response = await client.delete(f"/tasks/{tarefa['id']}/compartilhamentos/{tarefa['owner_id']}", headers=headers_a)
+    assert response.status_code == 400
