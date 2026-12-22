@@ -28,7 +28,6 @@ async def test_limite_de_uma_rota_nao_bloqueia_outra(client, drop_users):
     response = await client.post("/users/refresh", json={"refresh_token": "token-inventado"})
     assert response.status_code == 401
 
-
 @pytest.mark.asyncio
 async def test_janela_vencida_libera_de_novo(client, drop_users):
     await esgotar_login(client)
@@ -51,7 +50,6 @@ async def test_cadastro_acima_do_limite_retorna_429(client, drop_users):
 
     dados = {"email": "pessoa5@example.com", "password": "SenhaForte1", "name": "Teste", "phone": "11999999999"}
     response = await client.post("/users/", json=dados)
-    assert response.status_code == 429
     assert response.status_code == 429
 
     
