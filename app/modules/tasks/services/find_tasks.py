@@ -23,7 +23,7 @@ async def buscar_tarefa_com_acesso(id: str, user: User, minimo: str) -> Task:
     if tarefa is None:
         raise HTTPException(status_code=404, detail="Tarefa não encontrada")
 
-    acesso = nivel_de_acesso(tarefa.owner_id, tarefa.compartilhamentos, (str.user.id))
+    acesso = nivel_de_acesso(tarefa.owner_id, tarefa.compartilhamentos, str(user.id))
     if acesso is None:
         raise HTTPException(status_code=404, detail="Tarefa não encontrada")
 
