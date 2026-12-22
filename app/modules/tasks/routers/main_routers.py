@@ -17,12 +17,19 @@ from app.modules.tasks.actions.get_shared_tasks import get_shared_tasks
 from pyodmongo import Id
 from app.modules.users.services.auth import get_current_user
 
+# Rotas do módulo de tarefas. O router só "traduz" HTTP: lê parâmetros, pega o usuário logado
+# e chama a action. Toda regra de negócio e os erros (HTTPException) ficam nas actions.
+# Depends(get_current_user) em todas as rotas: sem token válido não se chega à action,
+# e a action sempre recebe quem está logado (é daí que vem o dono/permissão).
 router = APIRouter()
 
 @router.post("/", name="Criar Tarefa", status_code=status.HTTP_201_CREATED)
 async def create_task_router(dados: CriarTarefa, user = Depends(get_current_user)):
     return await create_task(task=dados, user=user)
 
+# Parâmetros que não estão no caminho viram query string.
+# Os tipos Literal (TaskStatus, TaskOrdenacao...) fazem o FastAPI recusar valores inválidos com 422.
+# Query(ge=1, le=100) limita a paginação: no máximo 100 por página, para ninguém pedir a coleção inteira.
 @router.get("/", name="Listar Tarefas", status_code=status.HTTP_200_OK) 
 async def show_task_router(
     status: TaskStatus | None = None,
@@ -38,6 +45,9 @@ async def show_task_router(
 ):
     return await get_tasks(user=user, status=status,atrasadas=atrasadas,busca=busca, prioridade=prioridade,ordenar=ordenar, ordem=ordem, tag=tag, pagina=pagina, por_pagina=por_pagina )
 
+# ATENÇÃO À ORDEM: /stats e /compartilhadas precisam vir ANTES de /{id}.
+# O FastAPI testa as rotas na ordem em que foram declaradas; se /{id} viesse primeiro,
+# "stats" seria tratado como se fosse o id de uma tarefa.
 @router.get("/stats", name="Estatísticas", status_code=status.HTTP_200_OK)
 async def stats_router(user = Depends(get_current_user)):
     return await get_stats(user=user)
@@ -50,14 +60,18 @@ async def shared_tasks_router(
 ):
     return await get_shared_tasks(user=user, pagina=pagina, por_pagina=por_pagina)
 
+# id: Id (tipo do pyodmongo) valida o formato de ObjectId antes de chegar na action.
 @router.get("/{id}", name="Mostrar Tarefa", status_code=status.HTTP_200_OK)
 async def show_one_task_router(id: Id, user = Depends(get_current_user)):
     return await get_task(id = id, user=user)
 
+# Status tem rota própria (separada do PATCH /{id}) porque segue regras extras: tabela de transições,
+# subtarefas concluídas, concluida_em e criação da próxima ocorrência das recorrentes.
 @router.patch("/{id}/status", name="Mudar status", status_code=status.HTTP_200_OK)
 async def edit_task_router(id: Id, status: TaskStatus, user = Depends(get_current_user)):
     return await task_edit(id=id, status=status, user=user)
 
+# 204 = deu certo e não há corpo na resposta (a action não devolve nada).
 @router.delete("/{id}", name="Excluir Tarefa", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_task_router(id: Id, user = Depends(get_current_user)):
     return await task_delete(id=id, user=user)
@@ -78,14 +92,18 @@ async def updade_subtask_router(id: Id, sub_id: str, dados: EditarSubtarefa, use
 async def delete_subtask_router(id: Id, sub_id: str, user = Depends(get_current_user)):
     return await subtask_delete(id=id , sub_id=sub_id, user=user)
 
+# POST (e não PATCH) porque é uma "ação" sobre a tarefa (desfazer a exclusão), não a edição de um campo.
 @router.post("/{id}/restore", name="Restaurar Tarefa", status_code=status.HTTP_200_OK)
 async def restore_task_router(id: Id, user = Depends(get_current_user)):
     return await task_restore(id=id, user=user)
 
+# 200 (e não 201) porque compartilhar de novo com a mesma pessoa só atualiza a permissão (upsert):
+# nem sempre algo novo é criado.
 @router.post("/{id}/compartilhamentos", name="Compartilhar Tarefa", status_code=status.HTTP_200_OK)
 async def share_task_router(id: Id, dados: CompartilharTarefa, user = Depends(get_current_user)):
     return await task_share(id=id, dados=dados, user=user)
 
+# Aqui a convidada é identificada pelo user_id (o que fica salvo na lista), e não pelo e-mail.
 @router.delete("/{id}/compartilhamentos/{user_id}", name="Descompartilhar Tarefa", status_code=status.HTTP_204_NO_CONTENT)
 async def unshare_task_router(id: Id, user_id: str, user = Depends(get_current_user)):
     await task_unshare(id=id, user_id=user_id, user=user)

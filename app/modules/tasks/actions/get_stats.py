@@ -9,9 +9,10 @@ def preencher(grupos, chaves):
         contagem[item["_id"]] = item["quantidade"]
     return contagem
 
-async def get_stats(user): #Recebe o usuário logado
+# Painel de estatísticas. Usa uma aggregation do Mongo em vez de buscar todas as tarefas 
+async def get_stats(user): # Recebe o usuário logado
     agora = datetime.now(timezone.utc)
-    #Pipeline é uma lista em python. Cada item da lista é um etapa.
+    # Pipeline é uma lista em python. Cada item da lista é um etapa.
     pipeline = [
 
         # Etapa 1: (Filtrar) Só passam os documentos que cumprem TODAS as condições do dicionário.
@@ -38,6 +39,8 @@ async def get_stats(user): #Recebe o usuário logado
     # Fim da lista: A pipeline ainda não rodou. Até aqui ela é só uma receita.
     
     # Rodando a pipeline
+    # O pyodmongo não tem um atalho para aggregate, então usamos a coleção "crua" do driver (db)
+   
     resultado = await db._db[Task._collection].aggregate(pipeline).to_list(length=None)
 
     # O $facet junta tudo num único documento, então a lista tem um item só. O [0] tira esse item da lista.

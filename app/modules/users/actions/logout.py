@@ -24,6 +24,8 @@ async def logout(dados):
         tz_info=timezone.utc,
     )
 #   se o token não existe, ou se ele já foi revogado, termina aqui
+    # Não dá erro: o router responde 204 de qualquer jeito. Assim o logout é idempotente (chamar duas vezes dá o mesmo
+    # resultado) e a rota não revela se um token existe ou não.
     if refresh is None or refresh.revogado_em is not None:
         return
 

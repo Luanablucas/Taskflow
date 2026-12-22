@@ -1,6 +1,12 @@
 from app.modules.tasks.models.task import Task, Subtarefa
 from app.modules.tasks.services.rules import proxima_data
 
+# Monta (só na memória, sem salvar) a próxima tarefa de uma série recorrente.
+# Fica num arquivo separado do rules.py porque precisa importar a Task para criar a tarefa nova,
+# e o rules.py não pode importar task.py (import circular). Quem salva é a action task_edit.
+# Campos que NÃO são copiados de propósito (ficam com o valor padrão):
+# status volta para "nao iniciado", concluida_em/proxima_ocorrencia_id ficam None e
+# compartilhamentos fica vazio (a nova ocorrência não herda os convidados da anterior).
 def montar_proxima_ocorrencia(tarefa: Task) ->  Task:
     return Task(
         titulo=tarefa.titulo,

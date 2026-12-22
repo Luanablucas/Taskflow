@@ -9,6 +9,8 @@ from app.modules.users.services.auth import create_access_token, criar_refresh_t
 
 logger = logging.getLogger(__name__)
 
+# Refresh: troca um refresh token válido por um par novo (access + refresh).
+# Rotação: cada refresh token só serve uma vez. Se um vazar e alguém usar, o token velho já não vale mais nada.
 async def renovar_token(dados):
     # Buscar o token pelo hash
     token_hash = calcular_hash(dados.refresh_token)
@@ -24,6 +26,7 @@ async def renovar_token(dados):
     # revogado_em is not None: o token já foi usado num refresh, ou passou por um logout;
     # expira_em < agora: o prazo de 7 dias venceu. O TTL do Mongo apaga os vencidos, mas ele roda a cada ~60 segundos. Por isso, conferimos o prazo também aqui.  
     if refresh is None or refresh.revogado_em is not None or refresh.expira_em < agora:
+        # Mesmo 401 para os três casos: a resposta não diz se o token existe, foi revogado ou venceu.
         logger.warning("Tentativa de refresh com token inválido, revogado ou expirado")
         raise HTTPException(status_code=401, detail="Refresh token inválido ou expirado")
 

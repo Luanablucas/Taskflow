@@ -3,8 +3,10 @@ from pymongo import IndexModel, ASCENDING
 from datetime import datetime
 from typing import ClassVar
 
+# Um documento por chave (rota + IP) com a contagem da janela atual. Quem usa é o services/rate_limit.py.
 class RateLimit(DbModel):
     _collection: ClassVar = "rate_limits"
+    # TTL: quando a janela termina, o Mongo apaga o documento sozinho, então a coleção não acumula IPs antigos.
     _indexes: ClassVar = [
         IndexModel([("expira_em", ASCENDING)], name="ttl_expira_em", expireAfterSeconds=0),
     ]
