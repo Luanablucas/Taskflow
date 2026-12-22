@@ -806,3 +806,8 @@ async def test_tarefa_apagada_some_das_compartilhadas(client, headers_a, headers
 
     response = await client.get("/tasks/compartilhadas", headers=headers_b)
     assert response.json()["docs"] == []
+
+@pytest.mark.asyncio
+async def test_editar_com_id_invalido_retorna_422(client, headers_a, drop_tasks):
+    response = await client.patch("/tasks/abc", json={"titulo": "Novo"}, headers=headers_a)
+    assert response.status_code == 422

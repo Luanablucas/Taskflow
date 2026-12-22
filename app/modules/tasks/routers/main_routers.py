@@ -77,7 +77,7 @@ async def delete_task_router(id: Id, user = Depends(get_current_user)):
     return await task_delete(id=id, user=user)
 
 @router.patch("/{id}", name="Editar tarefa",status_code=status.HTTP_200_OK)
-async def update_task_router(id, dados: EditarTarefa, user=Depends(get_current_user)):
+async def update_task_router(id: Id, dados: EditarTarefa, user=Depends(get_current_user)):
     return await task_update(id=id, dados=dados, user=user)
 
 @router.post("/{id}/subtasks", name="Adicionar Subtarefa",status_code=status.HTTP_201_CREATED)
