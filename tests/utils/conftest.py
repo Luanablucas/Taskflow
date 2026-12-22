@@ -11,6 +11,7 @@ from app.modules.tasks.models.task import Task
 from app.modules.users.models.password_reset import PasswordReset
 from app.modules.users.models.email_verification import EmailVerification
 from app.modules.users.models.refresh_token import RefreshToken
+from app.modules.users.models.rate_limit import RateLimit
 
 @pytest_asyncio.fixture
 async def client():
@@ -93,3 +94,8 @@ def emails_verificacao(monkeypatch):
         enviar_email_falso,
     )
     return enviados
+
+@pytest_asyncio.fixture(autouse=True)
+async def limpar_rate_limit():
+    await db._db[RateLimit._collection].drop()
+    yield

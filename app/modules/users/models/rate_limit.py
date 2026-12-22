@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import ClassVar
 
 class RateLimit(DbModel):
-    _collecion: ClassVar = "rate_limits"
+    _collection: ClassVar = "rate_limits"
     _indexes: ClassVar = [
         IndexModel([("expira_em", ASCENDING)], name="ttl_expira_em", expireAfterSeconds=0),
     ]
