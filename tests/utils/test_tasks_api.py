@@ -584,3 +584,70 @@ async def test_nao_pode_remover_a_dona(client, headers_a, drop_tasks):
 
     response = await client.delete(f"/tasks/{tarefa['id']}/compartilhamentos/{tarefa['owner_id']}", headers=headers_a)
     assert response.status_code == 400
+
+@pytest.mark.asyncio
+async def test_leitura_pode_ver_a_tarefa(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "leitura")
+
+    response = await client.get(f"/tasks/{tarefa['id']}", headers=headers_b)
+    assert response.status_code == 200
+    assert response.json()["titulo"] == "Planejar viagem"
+
+
+@pytest.mark.asyncio
+async def test_leitura_nao_pode_editar(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "leitura")
+
+    response = await client.patch(f"/tasks/{tarefa['id']}", json={"titulo": "Novo"}, headers=headers_b)
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_leitura_nao_pode_adicionar_subtarefa(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "leitura")
+
+    response = await client.post(f"/tasks/{tarefa['id']}/subtasks", json={"titulo": "Passo 1"}, headers=headers_b)
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_edicao_pode_editar(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "edicao")
+
+    response = await client.patch(f"/tasks/{tarefa['id']}", json={"titulo": "Novo"}, headers=headers_b)
+    assert response.status_code == 200
+    assert response.json()["titulo"] == "Novo"
+
+
+@pytest.mark.asyncio
+async def test_edicao_pode_mudar_status(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "edicao")
+
+    response = await client.patch(f"/tasks/{tarefa['id']}/status", params={"status": "em andamento"}, headers=headers_b)
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_edicao_nao_pode_apagar(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "edicao")
+
+    response = await client.delete(f"/tasks/{tarefa['id']}", headers=headers_b)
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_descompartilhada_perde_o_acesso(client, headers_a, headers_b, drop_tasks):
+    tarefa = await criar_tarefa(client, headers_a)
+    response = await compartilhar(client, tarefa["id"], headers_a, EMAIL_B, "leitura")
+    id_b = response.json()["compartilhamentos"][0]["user_id"]
+
+    await client.delete(f"/tasks/{tarefa['id']}/compartilhamentos/{id_b}", headers=headers_a)
+
+    response = await client.get(f"/tasks/{tarefa['id']}", headers=headers_b)
+    assert response.status_code == 404
