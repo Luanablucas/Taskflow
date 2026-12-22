@@ -119,7 +119,7 @@ async def test_titulo_curto_retorna_422(client, headers_a, drop_tasks):
 # O título é válido de propósito: assim, o único motivo possível para o 422 é a quantidade de tags.
 @pytest.mark.asyncio
 async def test_maximo_cinco_tags(client, headers_a, drop_tasks):
-    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho", "estudo", "livros", "casa", "contas", "amigos", "familia"]}
+    task_data = {"titulo": "Tarefa", "descricao": "Descrição", "data_inicio": AMANHA, "data_termino": DEPOIS, "nivel_prioridade": "alta", "tags": ["trabalho", "estudo", "livros", "casa", "contas", "amigos"]}
     response = await client.post("/tasks/", json=task_data, headers=headers_a)
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["body", "tags"]
