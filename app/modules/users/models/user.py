@@ -34,16 +34,6 @@ class RegisterMessage(MainBaseModel):
     message: str
     email: EmailStr
 
-# Login em formato JSON. Obs: hoje a rota /login usa o OAuth2PasswordRequestForm (formulário) e esta classe não é usada.
-class Login(MainBaseModel):
-    email: EmailStr
-    password: str
-
-    @field_validator("email", mode="after")
-    @classmethod
-    def validate_email(cls, value):
-        return to_lower_case(value)
-
 # O que vai dentro do JWT: só o 'sub' (subject = id do usuário). O JWT é assinado, mas não é criptografado:
 # qualquer um consegue ler o conteúdo dele, por isso nada sensível entra aqui. O 'exp' é colocado em create_access_token.
 class Token(MainBaseModel):

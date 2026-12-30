@@ -26,9 +26,9 @@ TaskPermissao = Literal["leitura", "edicao"]
 # O status sempre começa "nao iniciado" e o dono é sempre quem está logado (vem do token).
 class CriarTarefa(MainBaseModel):
     titulo: str = Field(max_length=120, min_length=3)
-    # Atenção: esse text_index=True hoje não tem efeito. Como a Task declara _indexes à mão,
-    # o pyodmongo deixa de criar o índice de texto automático; quem vale é o índice "texts" lá embaixo.
-    descricao: str = Field(text_index=True)
+    # A busca por texto na descrição usa o índice "texts" declarado em Task._indexes (lá embaixo).
+    # Obs: como a Task declara _indexes à mão, o pyodmongo ignora index/unique/text_index nos Field dos campos.
+    descricao: str
     nivel_prioridade: TaskPriority
     data_inicio: datetime
     data_termino: datetime
@@ -155,15 +155,3 @@ class EditarTarefa(MainBaseModel):
 class EditarSubtarefa(MainBaseModel):
     titulo: str | None = Field(default=None, min_length=1, max_length=120)
     concluida: bool | None = None
-
-
-
-
-
-
-
-    
-
-
-    
-
