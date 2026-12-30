@@ -18,4 +18,4 @@ class RefreshToken(DbModel):
 # user_id: de quem é o token. Quando alguém usar o refresh token, a API vai saber para qual usuário gerar o access token novo.
 # token_hash: o hash do código, nunca o código puro. É a mesma regra do reset: se alguém conseguir ler o banco, não consegue usar os tokens que estão lá.
 # expira_em: até quando o token vale. Vamos usar 7 dias.
-# revogado_em: é a única novidade. Ele começa como None (o token está ativo). No logout, recebe a data e hora, e o token deixa de valer.
+# revogado_em: é a única novidade. Ele começa como None (o token está ativo). No logout e no /refresh (rotação: o token usado é revogado e um novo é criado), recebe a data e hora, e o token deixa de valer.

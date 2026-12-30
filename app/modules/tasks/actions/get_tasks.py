@@ -20,7 +20,7 @@ async def get_tasks(user: User, status=None, busca=None, prioridade=None, pagina
         tag = to_lower_case(tag)
         # tags é uma lista, mas "tags == tag" funciona: no Mongo, comparar uma lista com um valor
         # significa "a lista CONTÉM esse valor". 
-        condicoes.append(Task.tags == tag)    # ← recoloque esta linha
+        condicoes.append(Task.tags == tag)
     if atrasadas:
         # Mesma regra do campo calculado "atrasada" (rules.esta_atrasada), só que escrita como consulta,
         # para o banco filtrar. Não dá para filtrar pelo computed_field, porque ele não existe no banco.

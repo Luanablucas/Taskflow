@@ -26,6 +26,10 @@ DIAS_REFRESH_TOKEN = 7
 
 # Gera o JWT com só duas informações: sub (id do usuário) e exp (validade). O jwt.decode recusa sozinho
 # um token com exp vencido. Obs: a função altera o próprio dicionário recebido (coloca o exp dentro dele).
+def create_access_token(token_data: dict):
+    expire_date = datetime.now(timezone.utc) + timedelta(minutes=token_expiration_minutes)
+    token_data["exp"] = expire_date
+    return jwt.encode(claims=token_data, key=secret_key, algorithm=algorithm)
 
 # async def criar_refresh_token(user_id: str) -> str:
 #    É async porque salva no banco (e salvar precisa de await).
@@ -38,12 +42,6 @@ DIAS_REFRESH_TOKEN = 7
 # expira_em=... + timedelta(days=DIAS_REFRESH_TOKEN): é a mesma conta de "agora + prazo" do reset. A diferença é que agora usa days= no lugar de minutes= ou hours=.
 # await db.save(refresh): grava no Mongo, na coleção refresh_tokens.
 # return token_puro: devolve só o código puro. O hash já cumpriu seu papel: ficou no banco.
-
-def create_access_token(token_data: dict):
-    expire_date = datetime.now(timezone.utc) + timedelta(minutes=token_expiration_minutes)
-    token_data["exp"] = expire_date
-    return jwt.encode(claims=token_data, key=secret_key, algorithm=algorithm)
-
 async def criar_refresh_token(user_id: str) -> str:
     # o puro vai para o usuário.
     # o hash vai para o banco.

@@ -1,4 +1,3 @@
-from app.modules.users.models.user_db import User
 from app.modules.users.services.passwords import verify_password
 from app.modules.users.services.passwords import hash_password
 from fastapi import HTTPException 

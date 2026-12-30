@@ -1,5 +1,5 @@
 import logging
-from app.modules.users.services.tokens import gerar_token, calcular_hash
+from app.modules.users.services.tokens import gerar_token
 from app.core.database import db
 from app.modules.users.models.user_db import User
 from app.modules.users.models.password_reset import PasswordReset

@@ -11,12 +11,12 @@ async def task_share(id: str, dados: CompartilharTarefa, user: User):
      # Achar a convidada pelo e-mail
     convidado = await db.find_one(Model=User, query=User.email == dados.email)
 
-    # A dona já tem acesso total. Colocá-la na própria lista não faria sentido, e ainda poderia causar confusão (ela apareceria como "leitura" na própria tarefa). É um dado inválido, por isso 400.
     # E-mail que não pertence a nenhuma conta: 404.
     if convidado is None:
         raise HTTPException(status_code=404, detail="Usuário não encontrado")
 
     convidado_id = str(convidado.id)
+    # A dona já tem acesso total. Colocá-la na própria lista não faria sentido, e ainda poderia causar confusão (ela apareceria como "leitura" na própria tarefa). É um dado inválido, por isso 400.
     if convidado_id == tarefa.owner_id:
         raise HTTPException(status_code=400, detail="Não é possível compartilhar uma tarefa com você mesmo")
 

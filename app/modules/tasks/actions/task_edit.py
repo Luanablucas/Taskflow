@@ -1,5 +1,5 @@
 from app.core.database import db
-from app.modules.tasks.models.task import Task, TaskStatus
+from app.modules.tasks.models.task import TaskStatus
 from fastapi import HTTPException
 from app.modules.users.models.user_db import User
 from app.modules.tasks.services.rules import pode_mudar, pode_finalizar

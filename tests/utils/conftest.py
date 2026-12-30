@@ -7,7 +7,7 @@ import os
 # Ao importar o app, as configurações (Settings, em core/config.py) são lidas uma única vez; como a
 # variável de ambiente já está como "taskflow_test", todo o código passa a usar o banco de testes.
 # Assim os testes podem apagar coleções à vontade sem nunca tocar no banco de verdade.
-os.environ["DB_NAME"] = "taskflow_test"  # Define a variável de ambiente TESTING como "1" para indicar que estamos em um ambiente de teste
+os.environ["DB_NAME"] = "taskflow_test"
 
 import pytest
 import pytest_asyncio
